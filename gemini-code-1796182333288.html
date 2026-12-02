@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>雲端硬碟快傳站（72 小時自動清理）</title>
+  <title>雲端硬碟快傳站</title>
   <style>
     :root {
       --bg: #f6f8fa;
@@ -28,7 +28,7 @@
     }
 
     .container {
-      max-width: 860px;
+      max-width: 820px;
       margin: 32px auto;
       padding: 0 16px;
     }
@@ -52,16 +52,6 @@
       margin-bottom: 18px;
     }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    @media (max-width: 640px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
-
     label {
       display: block;
       font-size: 0.85rem;
@@ -69,7 +59,6 @@
       margin-bottom: 6px;
     }
 
-    input[type="text"],
     input[type="password"] {
       width: 100%;
       padding: 9px 11px;
@@ -197,43 +186,30 @@
 <body>
   <div class="container">
     <h1>雲端硬碟快傳站</h1>
-    <p class="subtitle">免登入 Google 帳號上傳與下載暫存檔；檔案保留 72 小時後由排程自動清理。</p>
+    <p class="subtitle">輸入存取金鑰或透過專屬連結即可上傳與下載暫存檔；檔案保留 72 小時後自動清理。</p>
 
-    <!-- 連線設定區 -->
     <div class="card">
-      <div class="grid-2">
-        <div>
-          <label for="apiUrl">Google Apps Script Web App 網址</label>
-          <input id="apiUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
-        </div>
-        <div>
-          <label for="accessToken">存取金鑰（ACCESS_TOKEN）</label>
-          <input id="accessToken" type="password" placeholder="輸入後端設定的密鑰" />
-        </div>
-      </div>
+      <label for="accessToken">存取金鑰（ACCESS_TOKEN）</label>
+      <input id="accessToken" type="password" placeholder="輸入後端設定的密鑰" />
       <div class="row-actions">
         <label class="remember-wrap">
-          <input id="rememberConfig" type="checkbox" checked />
-          <span>記在此瀏覽器（localStorage）</span>
+          <input id="rememberToken" type="checkbox" checked />
+          <span>記在此裝置瀏覽器</span>
         </label>
-        <div>
-          <button id="refreshBtn" class="secondary" type="button">重新整理列表</button>
-        </div>
+        <button id="refreshBtn" class="secondary" type="button">重新整理列表</button>
       </div>
     </div>
 
-    <!-- 上傳區 -->
     <div class="card">
       <label>上傳檔案</label>
       <div id="dropzone" class="dropzone" role="button" tabindex="0">
         <strong>點擊選擇檔案</strong> 或將檔案拖曳至此處
-        <p>建議控制在 20–30 MB 以內（受 Apps Script 請求大小限制）</p>
+        <p>建議控制在 20–30 MB 以內</p>
       </div>
       <input id="fileInput" type="file" style="display: none;" />
       <div id="uploadStatus" class="status"></div>
     </div>
 
-    <!-- 檔案列表區 -->
     <div class="card">
       <div class="row-actions" style="margin-top: 0; margin-bottom: 12px;">
         <label style="margin: 0;">目前暫存檔案</label>
@@ -250,7 +226,7 @@
             </tr>
           </thead>
           <tbody id="fileTableBody">
-            <tr><td colspan="4" class="empty">請先填入 Web App 網址與存取金鑰，或點擊「重新整理列表」。</td></tr>
+            <tr><td colspan="4" class="empty">輸入存取金鑰後載入列表。</td></tr>
           </tbody>
         </table>
       </div>
@@ -259,15 +235,20 @@
   </div>
 
   <script>
+    // 將固定不變的 Google Apps Script Web App 網址寫死在此
+    const FIXED_API_URL = 'https://script.google.com/macros/s/你的部署ID/exec';
+
+    // 設為 true 時，讀取到網址上的 ?token= 後會自動從網址列移除，減少歷史紀錄殘留；
+    // 設為 false 則保留網址參數，方便做成書籤或捷徑直接開啟。
+    const STRIP_TOKEN_FROM_URL = false;
+
     const STORAGE_KEYS = {
-      url: 'gas_drive_bridge_url',
       token: 'gas_drive_bridge_token',
       remember: 'gas_drive_bridge_remember'
     };
 
-    const apiUrlInput = document.getElementById('apiUrl');
     const accessTokenInput = document.getElementById('accessToken');
-    const rememberInput = document.getElementById('rememberConfig');
+    const rememberInput = document.getElementById('rememberToken');
     const refreshBtn = document.getElementById('refreshBtn');
     const dropzone = document.getElementById('dropzone');
     const fileInput = document.getElementById('fileInput');
@@ -276,36 +257,52 @@
     const fileTableBody = document.getElementById('fileTableBody');
     const fileCount = document.getElementById('fileCount');
 
-    function loadSavedConfig() {
+    function loadSavedToken() {
       const savedRemember = localStorage.getItem(STORAGE_KEYS.remember);
       if (savedRemember !== null) {
         rememberInput.checked = savedRemember === 'true';
       }
       if (rememberInput.checked) {
-        apiUrlInput.value = localStorage.getItem(STORAGE_KEYS.url) || '';
         accessTokenInput.value = localStorage.getItem(STORAGE_KEYS.token) || '';
       }
     }
 
-    function saveConfig() {
+    function applyUrlTokenIfPresent() {
+      const params = new URLSearchParams(window.location.search);
+      const urlToken = params.get('token');
+      if (!urlToken) return false;
+
+      accessTokenInput.value = urlToken.trim();
+      saveToken();
+
+      if (STRIP_TOKEN_FROM_URL && window.history && window.history.replaceState) {
+        params.delete('token');
+        const nextQuery = params.toString();
+        const nextUrl = window.location.pathname + (nextQuery ? `?${nextQuery}` : '') + window.location.hash;
+        window.history.replaceState({}, document.title, nextUrl);
+      }
+      return true;
+    }
+
+    function saveToken() {
       localStorage.setItem(STORAGE_KEYS.remember, String(rememberInput.checked));
       if (rememberInput.checked) {
-        localStorage.setItem(STORAGE_KEYS.url, apiUrlInput.value.trim());
-        localStorage.setItem(STORAGE_KEYS.token, accessTokenInput.value);
+        localStorage.setItem(STORAGE_KEYS.token, accessTokenInput.value.trim());
       } else {
-        localStorage.removeItem(STORAGE_KEYS.url);
         localStorage.removeItem(STORAGE_KEYS.token);
       }
     }
 
-    function getConfig() {
-      saveConfig();
-      const url = apiUrlInput.value.trim();
+    function getToken() {
+      saveToken();
       const token = accessTokenInput.value.trim();
-      if (!url || !token) {
-        throw new Error('請先填寫 Google Apps Script Web App 網址與存取金鑰。');
+      if (!token) {
+        throw new Error('請先輸入存取金鑰（ACCESS_TOKEN）。');
       }
-      return { url, token };
+      if (FIXED_API_URL.includes('你的部署ID')) {
+        throw new Error('請先在 index.html 填入你的 FIXED_API_URL。');
+      }
+      return token;
     }
 
     function setStatus(el, msg, type = '') {
@@ -348,11 +345,11 @@
 
     async function loadFileList() {
       try {
-        const { url, token } = getConfig();
+        const token = getToken();
         refreshBtn.disabled = true;
         setStatus(listStatus, '正在載入檔案列表...');
 
-        const endpoint = `${url}?action=list&token=${encodeURIComponent(token)}`;
+        const endpoint = `${FIXED_API_URL}?action=list&token=${encodeURIComponent(token)}`;
         const res = await fetch(endpoint);
         const data = await res.json();
 
@@ -393,12 +390,12 @@
     async function uploadFile(file) {
       if (!file) return;
       try {
-        const { url, token } = getConfig();
+        const token = getToken();
         setStatus(uploadStatus, `正在編碼並上傳「${file.name}」...`);
 
         const base64 = await fileToBase64(file);
 
-        const res = await fetch(url, {
+        const res = await fetch(FIXED_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
@@ -425,10 +422,10 @@
 
     async function downloadFile(fileId, fallbackName) {
       try {
-        const { url, token } = getConfig();
+        const token = getToken();
         setStatus(listStatus, `正在準備下載「${fallbackName}」...`);
 
-        const endpoint = `${url}?action=download&token=${encodeURIComponent(token)}&fileId=${encodeURIComponent(fileId)}`;
+        const endpoint = `${FIXED_API_URL}?action=download&token=${encodeURIComponent(token)}&fileId=${encodeURIComponent(fileId)}`;
         const res = await fetch(endpoint);
         const data = await res.json();
 
@@ -460,9 +457,8 @@
     }
 
     refreshBtn.addEventListener('click', loadFileList);
-    apiUrlInput.addEventListener('change', saveConfig);
-    accessTokenInput.addEventListener('change', saveConfig);
-    rememberInput.addEventListener('change', saveConfig);
+    accessTokenInput.addEventListener('change', saveToken);
+    rememberInput.addEventListener('change', saveToken);
 
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
       window.addEventListener(eventName, (e) => {
@@ -521,8 +517,9 @@
       }
     });
 
-    loadSavedConfig();
-    if (apiUrlInput.value.trim() && accessTokenInput.value.trim()) {
+    loadSavedToken();
+    const hasUrlToken = applyUrlTokenIfPresent();
+    if (hasUrlToken || accessTokenInput.value.trim()) {
       loadFileList();
     }
   </script>
