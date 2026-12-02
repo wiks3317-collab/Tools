@@ -389,6 +389,12 @@
 
     async function uploadFile(file) {
       if (!file) return;
+      const maxBytes = MAX_UPLOAD_MB * 1024 * 1024;
+       if (file.size > maxBytes) {
+       setStatus(uploadStatus, `檔案超過上限（${MAX_UPLOAD_MB} MB）。`, 'err');
+       fileInput.value = '';
+       return;
+      }
       try {
         const token = getToken();
         setStatus(uploadStatus, `正在編碼並上傳「${file.name}」...`);
