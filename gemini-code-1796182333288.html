@@ -204,7 +204,7 @@
       <label>上傳檔案</label>
       <div id="dropzone" class="dropzone" role="button" tabindex="0">
         <strong>點擊選擇檔案</strong> 或將檔案拖曳至此處
-        <p>建議控制在 20–30 MB 以內</p>
+        <p>單檔上限 100 MB（實際仍受 Google Apps Script 請求大小限制）</p>
       </div>
       <input id="fileInput" type="file" style="display: none;" />
       <div id="uploadStatus" class="status"></div>
@@ -237,6 +237,9 @@
   <script>
     // 將固定不變的 Google Apps Script Web App 網址寫死在此
     const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbymiVxR4ZBFdoLmN4xgRzRmkc0En5njWtjJZu6I-Mf0_bWTEHCVbVrLAg1qfaeMExxn_w/exec';
+
+    // 前端單檔大小上限（MB），需與後端 CONFIG.MAX_FILE_SIZE_BYTES 對應
+    const MAX_UPLOAD_MB = 100;
 
     // 設為 true 時，讀取到網址上的 ?token= 後會自動從網址列移除，減少歷史紀錄殘留；
     // 設為 false 則保留網址參數，方便做成書籤或捷徑直接開啟。
@@ -389,14 +392,15 @@
 
     async function uploadFile(file) {
       if (!file) return;
-      const maxBytes = MAX_UPLOAD_MB * 1024 * 1024;
-       if (file.size > maxBytes) {
-       setStatus(uploadStatus, `檔案超過上限（${MAX_UPLOAD_MB} MB）。`, 'err');
-       fileInput.value = '';
-       return;
-      }
       try {
         const token = getToken();
+        const maxBytes = MAX_UPLOAD_MB * 1024 * 1024;
+        if (file.size > maxBytes) {
+          setStatus(uploadStatus, `檔案超過上限（${MAX_UPLOAD_MB} MB）。`, 'err');
+          fileInput.value = '';
+          return;
+        }
+
         setStatus(uploadStatus, `正在編碼並上傳「${file.name}」...`);
 
         const base64 = await fileToBase64(file);
