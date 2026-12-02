@@ -14,6 +14,7 @@
       --primary: #0969da;
       --primary-hover: #0550ae;
       --danger: #cf222e;
+      --danger-hover: #a40e26;
       --ok: #1a7f37;
     }
 
@@ -89,8 +90,8 @@
       color: #fff;
       border: none;
       border-radius: 6px;
-      padding: 9px 14px;
-      font-size: 0.9rem;
+      padding: 7px 12px;
+      font-size: 0.88rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -109,9 +110,24 @@
       background: #e2e8f0;
     }
 
+    button.danger {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: var(--danger-hover);
+    }
+
     button:disabled {
       opacity: 0.55;
       cursor: not-allowed;
+    }
+
+    .action-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     .dropzone {
@@ -186,7 +202,7 @@
 <body>
   <div class="container">
     <h1>雲端硬碟快傳站</h1>
-    <p class="subtitle">輸入存取金鑰或透過專屬連結即可上傳與下載暫存檔；檔案保留 72 小時後自動清理。</p>
+    <p class="subtitle">輸入存取金鑰或透過專屬連結即可上傳、下載與刪除暫存檔；檔案保留 72 小時後自動清理。</p>
 
     <div class="card">
       <label for="accessToken">存取金鑰（ACCESS_TOKEN）</label>
@@ -235,14 +251,8 @@
   </div>
 
   <script>
-    // 將固定不變的 Google Apps Script Web App 網址寫死在此
     const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbymiVxR4ZBFdoLmN4xgRzRmkc0En5njWtjJZu6I-Mf0_bWTEHCVbVrLAg1qfaeMExxn_w/exec';
-
-    // 前端單檔大小上限（MB），需與後端 CONFIG.MAX_FILE_SIZE_BYTES 對應
     const MAX_UPLOAD_MB = 100;
-
-    // 設為 true 時，讀取到網址上的 ?token= 後會自動從網址列移除，減少歷史紀錄殘留；
-    // 設為 false 則保留網址參數，方便做成書籤或捷徑直接開啟。
     const STRIP_TOKEN_FROM_URL = false;
 
     const STORAGE_KEYS = {
@@ -330,7 +340,8 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function fileToBase64(file) {
@@ -382,9 +393,14 @@
           <td>${formatBytes(f.size)}</td>
           <td><span class="badge">剩餘 ${escapeHtml(f.remainingHours)} 小時</span></td>
           <td>
-            <button type="button" onclick="downloadFile('${escapeHtml(f.id)}', '${escapeHtml(f.name)}')">
-              下載
-            </button>
+            <div class="action-btns">
+              <button type="button" onclick="downloadFile('${escapeHtml(f.id)}', '${escapeHtml(f.name)}')">
+                下載
+              </button>
+              <button type="button" class="danger" onclick="deleteFile('${escapeHtml(f.id)}', '${escapeHtml(f.name)}', this)">
+                刪除
+              </button>
+            </div>
           </td>
         </tr>
       `).join('');
@@ -463,6 +479,31 @@
         setStatus(listStatus, `已下載「${link.download}」。`, 'ok');
       } catch (err) {
         setStatus(listStatus, `下載失敗：${err.message}`, 'err');
+      }
+    }
+
+    async function deleteFile(fileId, fileName, btnEl) {
+      try {
+        const token = getToken();
+        const confirmed = window.confirm(`確定要刪除「${fileName}」嗎？`);
+        if (!confirmed) return;
+
+        if (btnEl) btnEl.disabled = true;
+        setStatus(listStatus, `正在刪除「${fileName}」...`);
+
+        const endpoint = `${FIXED_API_URL}?action=delete&token=${encodeURIComponent(token)}&fileId=${encodeURIComponent(fileId)}`;
+        const res = await fetch(endpoint);
+        const data = await res.json();
+
+        if (!data.ok) {
+          throw new Error(data.error || '刪除失敗');
+        }
+
+        setStatus(listStatus, `已刪除「${data.deletedName || fileName}」。`, 'ok');
+        await loadFileList();
+      } catch (err) {
+        setStatus(listStatus, `刪除失敗：${err.message}`, 'err');
+        if (btnEl) btnEl.disabled = false;
       }
     }
 
