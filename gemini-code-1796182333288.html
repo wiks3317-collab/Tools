@@ -140,6 +140,10 @@
       background: #ddf4ff;
     }
 
+    .dropzone * {
+      pointer-events: none;
+    }
+
     .dropzone p {
       margin: 4px 0;
       color: var(--muted);
@@ -221,11 +225,11 @@
     <!-- 上傳區 -->
     <div class="card">
       <label>上傳檔案</label>
-      <div id="dropzone" class="dropzone">
+      <div id="dropzone" class="dropzone" role="button" tabindex="0">
         <strong>點擊選擇檔案</strong> 或將檔案拖曳至此處
         <p>建議控制在 20–30 MB 以內（受 Apps Script 請求大小限制）</p>
-        <input id="fileInput" type="file" hidden />
       </div>
+      <input id="fileInput" type="file" style="display: none;" />
       <div id="uploadStatus" class="status"></div>
     </div>
 
@@ -270,4 +274,257 @@
     const uploadStatus = document.getElementById('uploadStatus');
     const listStatus = document.getElementById('listStatus');
     const fileTableBody = document.getElementById('fileTableBody');
-    const fileCount = document.getElementBy
+    const fileCount = document.getElementById('fileCount');
+
+    function loadSavedConfig() {
+      const savedRemember = localStorage.getItem(STORAGE_KEYS.remember);
+      if (savedRemember !== null) {
+        rememberInput.checked = savedRemember === 'true';
+      }
+      if (rememberInput.checked) {
+        apiUrlInput.value = localStorage.getItem(STORAGE_KEYS.url) || '';
+        accessTokenInput.value = localStorage.getItem(STORAGE_KEYS.token) || '';
+      }
+    }
+
+    function saveConfig() {
+      localStorage.setItem(STORAGE_KEYS.remember, String(rememberInput.checked));
+      if (rememberInput.checked) {
+        localStorage.setItem(STORAGE_KEYS.url, apiUrlInput.value.trim());
+        localStorage.setItem(STORAGE_KEYS.token, accessTokenInput.value);
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.url);
+        localStorage.removeItem(STORAGE_KEYS.token);
+      }
+    }
+
+    function getConfig() {
+      saveConfig();
+      const url = apiUrlInput.value.trim();
+      const token = accessTokenInput.value.trim();
+      if (!url || !token) {
+        throw new Error('請先填寫 Google Apps Script Web App 網址與存取金鑰。');
+      }
+      return { url, token };
+    }
+
+    function setStatus(el, msg, type = '') {
+      el.textContent = msg;
+      el.className = 'status ' + type;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes && bytes !== 0) return '-';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let i = 0;
+      let val = Number(bytes);
+      while (val >= 1024 && i < units.length - 1) {
+        val /= 1024;
+        i++;
+      }
+      return `${val.toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || '');
+          const commaIndex = result.indexOf(',');
+          resolve(commaIndex >= 0 ? result.slice(commaIndex + 1) : result);
+        };
+        reader.onerror = () => reject(new Error('讀取本機檔案失敗'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function loadFileList() {
+      try {
+        const { url, token } = getConfig();
+        refreshBtn.disabled = true;
+        setStatus(listStatus, '正在載入檔案列表...');
+
+        const endpoint = `${url}?action=list&token=${encodeURIComponent(token)}`;
+        const res = await fetch(endpoint);
+        const data = await res.json();
+
+        if (!data.ok) {
+          throw new Error(data.error || '取得列表失敗');
+        }
+
+        renderFiles(data.files || []);
+        setStatus(listStatus, '列表已更新。', 'ok');
+      } catch (err) {
+        setStatus(listStatus, `錯誤：${err.message}`, 'err');
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    function renderFiles(files) {
+      fileCount.textContent = `${files.length} 個檔案`;
+      if (!files.length) {
+        fileTableBody.innerHTML = '<tr><td colspan="4" class="empty">目前資料夾內沒有檔案。</td></tr>';
+        return;
+      }
+
+      fileTableBody.innerHTML = files.map(f => `
+        <tr>
+          <td><strong>${escapeHtml(f.name)}</strong></td>
+          <td>${formatBytes(f.size)}</td>
+          <td><span class="badge">剩餘 ${escapeHtml(f.remainingHours)} 小時</span></td>
+          <td>
+            <button type="button" onclick="downloadFile('${escapeHtml(f.id)}', '${escapeHtml(f.name)}')">
+              下載
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function uploadFile(file) {
+      if (!file) return;
+      try {
+        const { url, token } = getConfig();
+        setStatus(uploadStatus, `正在編碼並上傳「${file.name}」...`);
+
+        const base64 = await fileToBase64(file);
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            token,
+            fileName: file.name,
+            mimeType: file.type || 'application/octet-stream',
+            base64
+          })
+        });
+
+        const data = await res.json();
+        if (!data.ok) {
+          throw new Error(data.error || '上傳失敗');
+        }
+
+        setStatus(uploadStatus, `已成功上傳「${data.file.name}」。`, 'ok');
+        await loadFileList();
+      } catch (err) {
+        setStatus(uploadStatus, `上傳失敗：${err.message}`, 'err');
+      } finally {
+        fileInput.value = '';
+      }
+    }
+
+    async function downloadFile(fileId, fallbackName) {
+      try {
+        const { url, token } = getConfig();
+        setStatus(listStatus, `正在準備下載「${fallbackName}」...`);
+
+        const endpoint = `${url}?action=download&token=${encodeURIComponent(token)}&fileId=${encodeURIComponent(fileId)}`;
+        const res = await fetch(endpoint);
+        const data = await res.json();
+
+        if (!data.ok || !data.base64) {
+          throw new Error(data.error || '下載失敗');
+        }
+
+        const byteCharacters = atob(data.base64);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: data.mimeType || 'application/octet-stream' });
+
+        const link = document.createElement('a');
+        const objectUrl = URL.createObjectURL(blob);
+        link.href = objectUrl;
+        link.download = data.name || fallbackName || 'download';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+
+        setStatus(listStatus, `已下載「${link.download}」。`, 'ok');
+      } catch (err) {
+        setStatus(listStatus, `下載失敗：${err.message}`, 'err');
+      }
+    }
+
+    refreshBtn.addEventListener('click', loadFileList);
+    apiUrlInput.addEventListener('change', saveConfig);
+    accessTokenInput.addEventListener('change', saveConfig);
+    rememberInput.addEventListener('change', saveConfig);
+
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+      window.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+    });
+
+    dropzone.addEventListener('click', (e) => {
+      e.preventDefault();
+      fileInput.click();
+    });
+
+    dropzone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        uploadFile(e.target.files[0]);
+      }
+    });
+
+    let dragCounter = 0;
+
+    dropzone.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      dropzone.classList.add('dragover');
+    });
+
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    });
+
+    dropzone.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        dropzone.classList.remove('dragover');
+      }
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropzone.classList.remove('dragover');
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length > 0) {
+        uploadFile(files[0]);
+      }
+    });
+
+    loadSavedConfig();
+    if (apiUrlInput.value.trim() && accessTokenInput.value.trim()) {
+      loadFileList();
+    }
+  </script>
+</body>
+</html>
