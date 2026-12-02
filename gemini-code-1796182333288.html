@@ -53,6 +53,55 @@
       margin-bottom: 18px;
     }
 
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .card-meta {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .card-body {
+      margin-top: 14px;
+    }
+
+    .card.collapsed .card-body {
+      display: none;
+    }
+
+    .collapse-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .collapse-btn:hover:not(:disabled) {
+      background: #eef2f6;
+      color: var(--text);
+    }
+
     label {
       display: block;
       font-size: 0.85rem;
@@ -159,6 +208,7 @@
       margin-top: 12px;
       font-size: 0.88rem;
       min-height: 22px;
+      white-space: pre-line;
     }
 
     .status.ok { color: var(--ok); }
@@ -202,51 +252,80 @@
 <body>
   <div class="container">
     <h1>雲端硬碟快傳站</h1>
-    <p class="subtitle">輸入存取金鑰或透過專屬連結即可上傳、下載與刪除暫存檔；檔案保留 72 小時後自動清理。</p>
+    <p class="subtitle">支援多檔批次上傳、下載與一鍵清空；檔案保留 72 小時後自動清理。</p>
 
-    <div class="card">
-      <label for="accessToken">存取金鑰（ACCESS_TOKEN）</label>
-      <input id="accessToken" type="password" placeholder="輸入後端設定的密鑰" />
-      <div class="row-actions">
-        <label class="remember-wrap">
-          <input id="rememberToken" type="checkbox" checked />
-          <span>記在此裝置瀏覽器</span>
-        </label>
-        <button id="refreshBtn" class="secondary" type="button">重新整理列表</button>
+    <!-- 區塊 1：存取金鑰設定 -->
+    <div id="tokenCard" class="card">
+      <div class="card-header" onclick="toggleCard('tokenCard', 'tokenToggleBtn')">
+        <div class="card-title-wrap">
+          <h2 class="card-title">1. 存取金鑰設定</h2>
+          <span id="tokenSummary" class="card-meta">尚未設定</span>
+        </div>
+        <button id="tokenToggleBtn" class="collapse-btn" type="button">收合</button>
+      </div>
+      <div class="card-body">
+        <label for="accessToken">存取金鑰（ACCESS_TOKEN）</label>
+        <input id="accessToken" type="password" placeholder="輸入後端設定的密鑰" />
+        <div class="row-actions">
+          <label class="remember-wrap">
+            <input id="rememberToken" type="checkbox" checked />
+            <span>記在此裝置瀏覽器</span>
+          </label>
+          <button id="refreshBtn" class="secondary" type="button">重新整理列表</button>
+        </div>
       </div>
     </div>
 
-    <div class="card">
-      <label>上傳檔案</label>
-      <div id="dropzone" class="dropzone" role="button" tabindex="0">
-        <strong>點擊選擇檔案</strong> 或將檔案拖曳至此處
-        <p>單檔上限 100 MB（實際仍受 Google Apps Script 請求大小限制）</p>
+    <!-- 區塊 2：上傳檔案（支援多檔） -->
+    <div id="uploadCard" class="card">
+      <div class="card-header" onclick="toggleCard('uploadCard', 'uploadToggleBtn')">
+        <div class="card-title-wrap">
+          <h2 class="card-title">2. 上傳檔案</h2>
+          <span id="uploadSummary" class="card-meta">支援一次多檔</span>
+        </div>
+        <button id="uploadToggleBtn" class="collapse-btn" type="button">收合</button>
       </div>
-      <input id="fileInput" type="file" style="display: none;" />
-      <div id="uploadStatus" class="status"></div>
+      <div class="card-body">
+        <div id="dropzone" class="dropzone" role="button" tabindex="0">
+          <strong>點擊選擇檔案</strong> 或將一個／多個檔案拖曳至此處
+          <p>單檔上限 100 MB（實際仍受 Google Apps Script 請求大小限制）</p>
+        </div>
+        <input id="fileInput" type="file" multiple style="display: none;" />
+        <div id="uploadStatus" class="status"></div>
+      </div>
     </div>
 
-    <div class="card">
-      <div class="row-actions" style="margin-top: 0; margin-bottom: 12px;">
-        <label style="margin: 0;">目前暫存檔案</label>
-        <span id="fileCount" class="subtitle" style="margin: 0;">0 個檔案</span>
+    <!-- 區塊 3：目前暫存檔案 -->
+    <div id="listCard" class="card">
+      <div class="card-header" onclick="toggleCard('listCard', 'listToggleBtn')">
+        <div class="card-title-wrap">
+          <h2 class="card-title">3. 目前暫存檔案</h2>
+          <span id="fileCount" class="card-meta">0 個檔案</span>
+        </div>
+        <button id="listToggleBtn" class="collapse-btn" type="button">收合</button>
       </div>
-      <div style="overflow-x: auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>檔案名稱</th>
-              <th>大小</th>
-              <th>剩餘時間</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody id="fileTableBody">
-            <tr><td colspan="4" class="empty">輸入存取金鑰後載入列表。</td></tr>
-          </tbody>
-        </table>
+      <div class="card-body">
+        <div class="row-actions" style="margin-top: 0; margin-bottom: 12px;">
+          <button id="refreshInnerBtn" class="secondary" type="button">重新整理</button>
+          <button id="clearAllBtn" class="danger" type="button">一鍵清空全部</button>
+        </div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>檔案名稱</th>
+                <th>大小</th>
+                <th>剩餘時間</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="fileTableBody">
+              <tr><td colspan="4" class="empty">輸入存取金鑰後載入列表。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="listStatus" class="status"></div>
       </div>
-      <div id="listStatus" class="status"></div>
     </div>
   </div>
 
@@ -262,13 +341,32 @@
 
     const accessTokenInput = document.getElementById('accessToken');
     const rememberInput = document.getElementById('rememberToken');
+    const tokenSummary = document.getElementById('tokenSummary');
+    const uploadSummary = document.getElementById('uploadSummary');
     const refreshBtn = document.getElementById('refreshBtn');
+    const refreshInnerBtn = document.getElementById('refreshInnerBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
     const dropzone = document.getElementById('dropzone');
     const fileInput = document.getElementById('fileInput');
     const uploadStatus = document.getElementById('uploadStatus');
     const listStatus = document.getElementById('listStatus');
     const fileTableBody = document.getElementById('fileTableBody');
     const fileCount = document.getElementById('fileCount');
+
+    let isUploadingBatch = false;
+
+    function toggleCard(cardId, btnId) {
+      const card = document.getElementById(cardId);
+      const btn = document.getElementById(btnId);
+      if (!card || !btn) return;
+      const collapsed = card.classList.toggle('collapsed');
+      btn.textContent = collapsed ? '展開' : '收合';
+    }
+
+    function updateTokenSummary() {
+      const hasToken = Boolean(accessTokenInput.value.trim());
+      tokenSummary.textContent = hasToken ? '已設定金鑰' : '尚未設定';
+    }
 
     function loadSavedToken() {
       const savedRemember = localStorage.getItem(STORAGE_KEYS.remember);
@@ -278,6 +376,7 @@
       if (rememberInput.checked) {
         accessTokenInput.value = localStorage.getItem(STORAGE_KEYS.token) || '';
       }
+      updateTokenSummary();
     }
 
     function applyUrlTokenIfPresent() {
@@ -304,6 +403,7 @@
       } else {
         localStorage.removeItem(STORAGE_KEYS.token);
       }
+      updateTokenSummary();
     }
 
     function getToken() {
@@ -361,6 +461,7 @@
       try {
         const token = getToken();
         refreshBtn.disabled = true;
+        refreshInnerBtn.disabled = true;
         setStatus(listStatus, '正在載入檔案列表...');
 
         const endpoint = `${FIXED_API_URL}?action=list&token=${encodeURIComponent(token)}`;
@@ -377,6 +478,7 @@
         setStatus(listStatus, `錯誤：${err.message}`, 'err');
       } finally {
         refreshBtn.disabled = false;
+        refreshInnerBtn.disabled = false;
       }
     }
 
@@ -406,42 +508,73 @@
       `).join('');
     }
 
-    async function uploadFile(file) {
-      if (!file) return;
+    async function uploadSingleFile(file, token) {
+      const maxBytes = MAX_UPLOAD_MB * 1024 * 1024;
+      if (file.size > maxBytes) {
+        throw new Error(`超過上限（${MAX_UPLOAD_MB} MB）`);
+      }
+
+      const base64 = await fileToBase64(file);
+      const res = await fetch(FIXED_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          token,
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          base64
+        })
+      });
+
+      const data = await res.json();
+      if (!data.ok) {
+        throw new Error(data.error || '上傳失敗');
+      }
+      return data.file;
+    }
+
+    async function uploadFilesBatch(fileList) {
+      const files = Array.from(fileList || []).filter(Boolean);
+      if (!files.length) return;
+      if (isUploadingBatch) {
+        setStatus(uploadStatus, '目前正在進行批次上傳，請稍候完成。', 'err');
+        return;
+      }
+
       try {
         const token = getToken();
-        const maxBytes = MAX_UPLOAD_MB * 1024 * 1024;
-        if (file.size > maxBytes) {
-          setStatus(uploadStatus, `檔案超過上限（${MAX_UPLOAD_MB} MB）。`, 'err');
-          fileInput.value = '';
-          return;
+        isUploadingBatch = true;
+
+        const results = [];
+        let successCount = 0;
+        let failCount = 0;
+
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          uploadSummary.textContent = `上傳中 ${i + 1}/${files.length}`;
+          setStatus(uploadStatus, [
+            ...results,
+            `[${i + 1}/${files.length}] 正在上傳「${f.name}」...`
+          ].join('\n'));
+
+          try {
+            const uploaded = await uploadSingleFile(f, token);
+            successCount++;
+            results.push(`✓ ${uploaded.name}`);
+          } catch (err) {
+            failCount++;
+            results.push(`✕ ${f.name}：${err.message}`);
+          }
         }
 
-        setStatus(uploadStatus, `正在編碼並上傳「${file.name}」...`);
-
-        const base64 = await fileToBase64(file);
-
-        const res = await fetch(FIXED_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            token,
-            fileName: file.name,
-            mimeType: file.type || 'application/octet-stream',
-            base64
-          })
-        });
-
-        const data = await res.json();
-        if (!data.ok) {
-          throw new Error(data.error || '上傳失敗');
-        }
-
-        setStatus(uploadStatus, `已成功上傳「${data.file.name}」。`, 'ok');
+        const summaryLine = `完成：成功 ${successCount} 個、失敗 ${failCount} 個。`;
+        setStatus(uploadStatus, [summaryLine, ...results].join('\n'), failCount === 0 ? 'ok' : 'err');
         await loadFileList();
       } catch (err) {
         setStatus(uploadStatus, `上傳失敗：${err.message}`, 'err');
       } finally {
+        isUploadingBatch = false;
+        uploadSummary.textContent = '支援一次多檔';
         fileInput.value = '';
       }
     }
@@ -507,7 +640,43 @@
       }
     }
 
+    async function clearAllFiles() {
+      try {
+        const token = getToken();
+        const firstConfirm = window.confirm('確定要一鍵清空目前資料夾內的所有暫存檔案嗎？');
+        if (!firstConfirm) return;
+
+        const secondConfirm = window.confirm('再次確認：這會把資料夾內全部檔案移除，確定繼續？');
+        if (!secondConfirm) return;
+
+        clearAllBtn.disabled = true;
+        refreshBtn.disabled = true;
+        refreshInnerBtn.disabled = true;
+        setStatus(listStatus, '正在清空所有暫存檔案...');
+
+        const endpoint = `${FIXED_API_URL}?action=clear&token=${encodeURIComponent(token)}`;
+        const res = await fetch(endpoint);
+        const data = await res.json();
+
+        if (!data.ok) {
+          throw new Error(data.error || '清空失敗');
+        }
+
+        setStatus(listStatus, `已清空 ${data.deletedCount ?? 0} 個暫存檔案。`, 'ok');
+        await loadFileList();
+      } catch (err) {
+        setStatus(listStatus, `清空失敗：${err.message}`, 'err');
+      } finally {
+        clearAllBtn.disabled = false;
+        refreshBtn.disabled = false;
+        refreshInnerBtn.disabled = false;
+      }
+    }
+
     refreshBtn.addEventListener('click', loadFileList);
+    refreshInnerBtn.addEventListener('click', loadFileList);
+    clearAllBtn.addEventListener('click', clearAllFiles);
+    accessTokenInput.addEventListener('input', updateTokenSummary);
     accessTokenInput.addEventListener('change', saveToken);
     rememberInput.addEventListener('change', saveToken);
 
@@ -531,8 +700,8 @@
     });
 
     fileInput.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) {
-        uploadFile(e.target.files[0]);
+      if (e.target.files && e.target.files.length > 0) {
+        uploadFilesBatch(e.target.files);
       }
     });
 
@@ -564,7 +733,7 @@
       dropzone.classList.remove('dragover');
       const files = e.dataTransfer && e.dataTransfer.files;
       if (files && files.length > 0) {
-        uploadFile(files[0]);
+        uploadFilesBatch(files);
       }
     });
 
