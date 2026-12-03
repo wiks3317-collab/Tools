@@ -338,8 +338,13 @@
               <div class="adv-field">
                 <label
                   ><input type="checkbox" id="downscaleCheck" checked style="width: auto; margin-right: 6px" />
-                  大型圖片自動縮小再處理（手機拍照常見，可加快辨識速度）</label
+                  限制辨識解析度（長邊不超過下列像素，加快速度；文字夠清楚時幾乎不影響準確度）</label
                 >
+                <select id="maxLongSelect" style="margin-top: 6px">
+                  <option value="2000">長邊 2000 px（最快）</option>
+                  <option value="2800" selected>長邊 2800 px（推薦，約 A4 240 dpi）</option>
+                  <option value="3600">長邊 3600 px（較精細、較慢）</option>
+                </select>
               </div>
 
               <div class="adv-field">
@@ -936,22 +941,38 @@
         return lines.map(l => ({ y: l.cy, s: cleanCjk(l.ws.sort((a, b) => a.x0 - b.x0).map(w => w.s).join(' ')) })).filter(l => l.s);
       }
       // 找出水平 / 垂直的連續深色線段（框線）
-      function findSegments(d, W, H, horizontal) {
-        const A = horizontal ? H : W, B = horizontal ? W : H;
-        const minLen = Math.max(30, B * (horizontal ? 0.04 : 0.03));
-        const segs = [];
-        for (let a = 0; a < A; a++) {
+      // 一次列優先掃描同時取得水平與垂直線段（舊版垂直掃描是跨列跳著讀記憶體，在大圖上非常慢，
+      // 而且整段在主執行緒執行，會讓所有 OCR 引擎一起等待）。
+      function findAllSegments(d, W, H) {
+        const minH = Math.max(30, W * 0.04), minV = Math.max(30, H * 0.03);
+        const hSegs = [], vSegs = [];
+        const vRun = new Int32Array(W), vStart = new Int32Array(W);
+        for (let y = 0; y <= H; y++) {
           let run = 0, start = 0;
-          for (let b = 0; b <= B; b++) {
-            const dark = b < B && d[((horizontal ? a * W + b : b * W + a)) * 4] < 140;
-            if (dark) { if (!run) start = b; run++; }
-            else { if (run >= minLen) segs.push({ p: a, s: start, e: b - 1 }); run = 0; }
+          const base = y * W;
+          for (let x = 0; x <= W; x++) {
+            const dark = y < H && x < W && d[(base + x) * 4] < 140;
+            if (dark) { if (!run) start = x; run++; }
+            else { if (run >= minH) hSegs.push({ p: y, s: start, e: x - 1 }); run = 0; }
+            if (x < W) {
+              if (dark) { if (!vRun[x]) vStart[x] = y; vRun[x]++; }
+              else if (vRun[x]) { if (vRun[x] >= minV) vSegs.push({ p: x, s: vStart[x], e: y - 1 }); vRun[x] = 0; }
+            }
           }
         }
-        // 合併相鄰（粗線）且重疊的線段
+        vSegs.sort((a, b) => a.p - b.p || a.s - b.s);
+        return { h: mergeSegs(hSegs), v: mergeSegs(vSegs) };
+      }
+      // 合併相鄰（粗線）且重疊的線段
+      function mergeSegs(segs) {
         const out = [];
         segs.forEach(g => {
-          const m = out.find(o => g.p - o.p2 <= 2 && g.s <= o.e + 4 && g.e >= o.s - 4);
+          let m = null;
+          for (let k = out.length - 1; k >= 0; k--) {
+            const o = out[k];
+            if (g.p - o.p2 > 2) { if (g.p - o.p2 > 6) break; continue; }
+            if (g.s <= o.e + 4 && g.e >= o.s - 4) { m = o; break; }
+          }
           if (m) { m.p2 = g.p; m.s = Math.min(m.s, g.s); m.e = Math.max(m.e, g.e); }
           else out.push({ p: g.p, p2: g.p, s: g.s, e: g.e });
         });
@@ -966,8 +987,9 @@
       function detectTables(cv) {
         const W = cv.width, H = cv.height;
         const d = cv.getContext('2d').getImageData(0, 0, W, H).data;
-        const hs = findSegments(d, W, H, true).map(g => ({ y: g.p, x0: g.s, x1: g.e }));
-        const vs = findSegments(d, W, H, false).map(g => ({ x: g.p, y0: g.s, y1: g.e }));
+        const seg = findAllSegments(d, W, H);
+        const hs = seg.h.map(g => ({ y: g.p, x0: g.s, x1: g.e }));
+        const vs = seg.v.map(g => ({ x: g.p, y0: g.s, y1: g.e }));
         const T = 6, parent = [...hs, ...vs].map((_, i) => i);
         const find = i => (parent[i] === i ? i : (parent[i] = find(parent[i])));
         hs.forEach((h, i) => vs.forEach((v, j) => {
@@ -1049,21 +1071,26 @@
         }).join('');
       }
       // 與 preprocessImage 相同，但回傳 canvas（版面分析需要像素）
-      async function preprocessCanvas(blob, scale, grayscale, maxSourceDim) {
-        const img = await loadImageEl(blob);
+      // maxLong：放大後的「最終」長邊上限（px）。舊版是先縮小再放大，等於白做工；
+      // 現在直接算出最終倍率並一次縮放到位，只做一次 drawImage。
+      async function preprocessCanvas(blob, scale, grayscale, maxLong) {
+        let img;
+        try { img = await createImageBitmap(blob); } catch (e) { img = await loadImageEl(blob); }
         const longest = Math.max(img.width, img.height);
-        const f = (maxSourceDim && longest > maxSourceDim ? maxSourceDim / longest : 1) * scale;
+        let f = scale;
+        if (maxLong && longest * f > maxLong) f = maxLong / longest;
         const cv = document.createElement('canvas');
-        cv.width = Math.round(img.width * f); cv.height = Math.round(img.height * f);
+        cv.width = Math.max(1, Math.round(img.width * f)); cv.height = Math.max(1, Math.round(img.height * f));
         const ctx = cv.getContext('2d', { willReadFrequently: true });
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        if (img.close) img.close();
         if (grayscale) {
           const id = ctx.getImageData(0, 0, cv.width, cv.height), d = id.data;
           for (let i = 0; i < d.length; i += 4) {
-            const v = Math.max(0, Math.min(255, (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] - 128) * 1.35 + 128));
-            d[i] = d[i + 1] = d[i + 2] = v;
+            const v = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] - 128) * 1.35 + 128;
+            d[i] = d[i + 1] = d[i + 2] = v < 0 ? 0 : v > 255 ? 255 : v;
           }
           ctx.putImageData(id, 0, 0);
         }
@@ -1218,7 +1245,8 @@ ${imageSections}
         const whitelist = whitelistInput.value.trim();
         const scale = Number(document.getElementById('scaleSelect').value);
         const grayscale = document.getElementById('grayscaleCheck').checked;
-        const maxSourceDim = document.getElementById('downscaleCheck').checked ? 2000 : null;
+        const maxLong = document.getElementById('downscaleCheck').checked ? Number(document.getElementById('maxLongSelect').value) || 2800 : null;
+        const t0 = performance.now();
         const useParallel = document.getElementById('parallelCheck').checked;
 
         let completedCount = 0;
@@ -1249,8 +1277,9 @@ ${imageSections}
           // deviceMemory is an approximate GiB hint (not supported by every browser).
           // Keep low-memory devices to one worker; never exceed four concurrent OCR engines.
           const memoryGiB = Number(navigator.deviceMemory) || 4;
-          const memoryWorkers = memoryGiB <= 2 ? 1 : memoryGiB <= 4 ? 2 : memoryGiB <= 8 ? 3 : 4;
-          const workerLimit = Math.min(4, Math.max(1, Math.floor(cpuCores / 2)), memoryWorkers);
+          // deviceMemory 最大只會回報 8，所以 8 代表「8GB 以上」。每個引擎約吃 200～400MB。
+          const memoryWorkers = memoryGiB <= 2 ? 1 : memoryGiB <= 4 ? 2 : memoryGiB <= 8 ? 5 : 6;
+          const workerLimit = Math.min(6, Math.max(1, cpuCores - 1), memoryWorkers);
           const numWorkers = useParallel ? Math.max(1, Math.min(workerLimit, ocrQueue.length)) : 1;
           progressText.textContent =
             numWorkers > 1 ? `正在載入 OCR 引擎（${numWorkers} 個平行處理緒）...` : `正在載入 OCR 引擎與語言資料（${lang}）...`;
@@ -1259,19 +1288,25 @@ ${imageSections}
           try {
             const params = { tessedit_pageseg_mode: psm };
             if (whitelist) params.tessedit_char_whitelist = whitelist;
-            for (let w = 0; w < numWorkers; w++) {
-              let currentIdx = -1;
-              const worker = await Tesseract.createWorker(lang, 1, {
-                logger: m => {
-                  if (m.status === 'recognizing text' && currentIdx >= 0) {
-                    setItemProgress(currentIdx, Math.round(m.progress * 100));
-                  }
-                },
-              });
-              const slot = { worker, setCurrent: idx => { currentIdx = idx; } };
-              pool.push(slot);
-              await worker.setParameters(params);
-            }
+            // 平行建立所有引擎（舊版逐一等待，N 個引擎要排隊初始化 N 次）
+            const created = await Promise.allSettled(
+              Array.from({ length: numWorkers }, async () => {
+                let currentIdx = -1;
+                const worker = await Tesseract.createWorker(lang, 1, {
+                  logger: m => {
+                    if (m.status === 'recognizing text' && currentIdx >= 0) {
+                      setItemProgress(currentIdx, Math.round(m.progress * 100));
+                    }
+                  },
+                });
+                const slot = { worker, setCurrent: idx => { currentIdx = idx; } };
+                pool.push(slot);
+                await worker.setParameters(params);
+                return slot;
+              })
+            );
+            const failed = created.find(r => r.status === 'rejected');
+            if (failed) throw failed.reason;
           } catch (e) {
             await Promise.allSettled(pool.map(slot => slot.worker.terminate()));
             progressText.textContent = '引擎載入失敗：' + e.message + '（請確認網路連線）';
@@ -1287,10 +1322,12 @@ ${imageSections}
               setItemLabel(i, f.name + '：辨識中...');
               setItemProgress(i, 5);
               try {
-                const cv = await preprocessCanvas(f.blob, scale, grayscale, maxSourceDim);
+                const cv = await preprocessCanvas(f.blob, scale, grayscale, maxLong);
                 const procBlob = await new Promise(r => cv.toBlob(r, 'image/png'));
-                const res = await slot.worker.recognize(procBlob);
+                // 只要 text 與 blocks；預設還會產生 hocr／tsv，對大頁面是額外的耗時
+                const res = await slot.worker.recognize(procBlob, {}, { text: true, blocks: true, hocr: false, tsv: false });
                 const blocks = layoutBlocks(cv, getWords(res.data), res.data.text);
+                cv.width = cv.height = 0;
                 itemOutcome[i] = { text: blocks.length ? blocksToText(blocks) : res.data.text, blocks, error: null };
                 setItemProgress(i, 100);
               } catch (err) {
@@ -1308,7 +1345,7 @@ ${imageSections}
           }
         }
 
-        progressText.textContent = '辨識完成！正在產生輸出檔案...';
+        progressText.textContent = `辨識完成（耗時 ${((performance.now() - t0) / 1000).toFixed(1)} 秒）！正在產生輸出檔案...`;
 
         const results = [];
         for (let i = 0; i < pendingFiles.length; i++) {
