@@ -714,59 +714,108 @@
         else if (e.key === 'p' || e.key === 'P') go(-1);
       });
 
-      // ---- 執行比對 ----
-      function run() {
+      // ---- 執行比對：大型 LCS 計算移至本機 Web Worker ----
+      function diffInWorker(textA, textB, ignoreWs, ignoreCase) {
+        return new Promise((resolve, reject) => {
+          let worker;
+          try { worker = new Worker('compare_diff_worker.js'); }
+          catch (e) { reject(e); return; }
+          let settled = false;
+          const finish = (fn, value) => {
+            if (settled) return;
+            settled = true;
+            worker.terminate();
+            fn(value);
+          };
+          worker.onmessage = e => {
+            const m = e.data || {};
+            if (m.type === 'done') finish(resolve, m);
+            else if (m.type === 'error') finish(reject, Error(m.message || '差異計算失敗'));
+          };
+          worker.onerror = e => finish(reject, Error(e.message || '差異比對 Worker 載入失敗'));
+          worker.postMessage({ textA, textB, ignoreWs, ignoreCase });
+        });
+      }
+      async function run() {
+        const btn = $('go');
+        if (btn.disabled) return;
+        btn.disabled = true;
+        $('stat').textContent = '正在背景計算差異…';
         const split = t => (t === '' ? [] : t.split(/\r\n|\r|\n/));
-        const A = split($('tA').value),
-          B = split($('tB').value);
-        const norm = l => {
-          if ($('ws').checked) l = l.replace(/\s+$/, '');
-          if ($('ic').checked) l = l.toLowerCase();
-          return l;
-        };
-        const ops = diffLines(A, B, A.map(norm), B.map(norm));
-        let add = 0,
-          del = 0;
-        rows = ops.map(([op, i, j]) => {
-          if (op === '=') return { k: '=', a: i + 1, b: j + 1, ta: A[i], tb: B[j] };
-          if (op === '-') {
-            del++;
-            return { k: '-', a: i + 1, b: 0, ta: A[i], tb: '' };
+        const textA = $('tA').value, textB = $('tB').value;
+        let A, B, packed, count, big = false;
+        try {
+          try {
+            const result = await diffInWorker(textA, textB, $('ws').checked, $('ic').checked);
+            A = split(textA);
+            B = split(textB);
+            packed = new Int32Array(result.buffer);
+            count = result.count;
+            big = !!result.big;
+          } catch (workerError) {
+            // Worker 不支援或無法載入時，使用原本演算法確保功能相容。
+            A = split(textA);
+            B = split(textB);
+            const norm = l => {
+              if ($('ws').checked) l = l.replace(/\s+$/, '');
+              if ($('ic').checked) l = l.toLowerCase();
+              return l;
+            };
+            const ops = diffLines(A, B, A.map(norm), B.map(norm));
+            count = ops.length;
+            big = !!ops.big;
+            packed = new Int32Array(count * 3);
+            ops.forEach(([op, i, j], k) => {
+              packed[k * 3] = op === '=' ? 0 : op === '-' ? 1 : 2;
+              packed[k * 3 + 1] = i;
+              packed[k * 3 + 2] = j;
+            });
           }
-          add++;
-          return { k: '+', a: 0, b: j + 1, ta: '', tb: B[j] };
-        });
-        blocks = [];
-        rows.forEach((r, i) => {
-          if (r.k === '=') return;
-          const l = blocks[blocks.length - 1];
-          if (l && l.e === i - 1) l.e = i;
-          else blocks.push({ s: i, e: i });
-        });
-        let ml = 0;
-        for (const l of A) ml = Math.max(ml, l.length + (l.split('\t').length - 1) * 3);
-        for (const l of B) ml = Math.max(ml, l.length + (l.split('\t').length - 1) * 3);
-        for (const p of [pA, pB]) {
-          p.innerHTML = `<div class="sizer" style="height:${rows.length * RH}px;width:calc(72px + ${ml}ch)"><div class="win"></div></div>`;
-          p.scrollTop = 0;
-          p.scrollLeft = 0;
+
+          let add = 0, del = 0;
+          rows = new Array(count);
+          for (let k = 0; k < count; k++) {
+            const p = k * 3, op = packed[p], i = packed[p + 1], j = packed[p + 2];
+            if (op === 0) rows[k] = { k: '=', a: i + 1, b: j + 1, ta: A[i], tb: B[j] };
+            else if (op === 1) { del++; rows[k] = { k: '-', a: i + 1, b: 0, ta: A[i], tb: '' }; }
+            else { add++; rows[k] = { k: '+', a: 0, b: j + 1, ta: '', tb: B[j] }; }
+          }
+          blocks = [];
+          rows.forEach((r, i) => {
+            if (r.k === '=') return;
+            const l = blocks[blocks.length - 1];
+            if (l && l.e === i - 1) l.e = i;
+            else blocks.push({ s: i, e: i });
+          });
+          let ml = 0;
+          for (const l of A) ml = Math.max(ml, l.length + (l.split('\t').length - 1) * 3);
+          for (const l of B) ml = Math.max(ml, l.length + (l.split('\t').length - 1) * 3);
+          for (const p of [pA, pB]) {
+            p.innerHTML = `<div class="sizer" style="height:${rows.length * RH}px;width:calc(72px + ${ml}ch)"><div class="win"></div></div>`;
+            p.scrollTop = 0;
+            p.scrollLeft = 0;
+          }
+          winA = pA.querySelector('.win');
+          winB = pB.querySelector('.win');
+          cur = cs = ce = rs = re = -1;
+          $('rpA').textContent = $('pathA').value.trim() || '（未指定路徑）';
+          $('rpB').textContent = $('pathB').value.trim() || '（未指定路徑）';
+          $('res').style.display = 'grid';
+          $('stat').innerHTML =
+            `<span class="ga">新增 ${add} 行</span> <span class="gd">刪除 ${del} 行</span>` +
+            (add + del === 0 ? ' 兩個檔案內容相同' : '') +
+            (big ? ' （檔案過大，已簡化比對）' : '');
+          setFold(true);
+          render(true);
+          updNav();
+          if (blocks.length) go(1);
+          window.scrollTo({ top: 0 });
+          if (!blocks.length) $('res').scrollIntoView({ block: 'start' });
+        } catch (error) {
+          $('stat').textContent = '比對失敗：' + (error.message || error);
+        } finally {
+          btn.disabled = false;
         }
-        winA = pA.querySelector('.win');
-        winB = pB.querySelector('.win');
-        cur = cs = ce = rs = re = -1;
-        $('rpA').textContent = $('pathA').value.trim() || '（未指定路徑）';
-        $('rpB').textContent = $('pathB').value.trim() || '（未指定路徑）';
-        $('res').style.display = 'grid';
-        $('stat').innerHTML =
-          `<span class="ga">新增 ${add} 行</span> <span class="gd">刪除 ${del} 行</span>` +
-          (add + del === 0 ? ' 兩個檔案內容相同' : '') +
-          (ops.big ? ' （檔案過大，已簡化比對）' : '');
-        setFold(true); // 比對後自動收合檔案區
-        render(true);
-        updNav();
-        if (blocks.length) go(1);
-        window.scrollTo({ top: 0 });
-        if (!blocks.length) $('res').scrollIntoView({ block: 'start' });
       }
       $('go').onclick = run;
 
@@ -881,29 +930,59 @@
         renderKeys();
         $('tgo').disabled = !(S.a && S.b);
       }
-      async function loadFile(s, f) {
-        try {
-          const buf = await f.arrayBuffer();
-          if (/\.(xlsx|xlsm|xls|xlsb|ods)$/i.test(f.name)) {
-            const wb = XLSX.read(buf, { type: 'array' }),
-              sheets = {};
-            wb.SheetNames.forEach(
-              n =>
-                (sheets[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false }).map(r => r.map(x => String(x))))
-            );
-            setSide(s, { name: f.name, sheets, sheet: wb.SheetNames[0] });
-          } else {
-            let t;
-            try {
-              t = new TextDecoder('utf-8', { fatal: true }).decode(buf);
-            } catch (e) {
-              t = new TextDecoder('big5').decode(buf);
+      const parseJobs = { a: 0, b: 0 };
+      function parseInWorker(s, payload) {
+        const job = ++parseJobs[s];
+        const info = $('info' + s.toUpperCase());
+        info.textContent = '正在背景解析資料…';
+        const fallback = async error => {
+          if (job !== parseJobs[s]) return;
+          try {
+            let sheets = {}, fileName = payload.file ? payload.file.name : (payload.name || '貼上內容');
+            if (payload.file && /\.(xlsx|xlsm|xls|xlsb|ods)$/i.test(payload.file.name)) {
+              const wb = XLSX.read(await payload.file.arrayBuffer(), { type: 'array' });
+              wb.SheetNames.forEach(n => sheets[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false }).map(r => r.map(v => String(v))));
+            } else {
+              let text = payload.text;
+              if (payload.file) {
+                const buf = await payload.file.arrayBuffer();
+                try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+                catch (_) { text = new TextDecoder('big5').decode(buf); }
+              }
+              sheets[payload.name === '貼上內容' ? '貼上' : '(CSV)'] = parseText(String(text || ''));
             }
-            setSide(s, { name: f.name, sheets: { '(CSV)': parseText(t) }, sheet: '(CSV)' });
-          }
-        } catch (e) {
-          $('info' + s.toUpperCase()).textContent = '讀取失敗：' + e.message;
-        }
+            if (job === parseJobs[s]) setSide(s, { name: fileName, sheets, sheet: Object.keys(sheets)[0] });
+          } catch (fallbackError) { info.textContent = '讀取失敗：' + (fallbackError.message || error.message); }
+        };
+        let worker;
+        try { worker = new Worker('compare_parse_worker.js'); }
+        catch (e) { fallback(e); return; }
+        let fileName = payload.file ? payload.file.name : (payload.name || '貼上內容');
+        const sheets = {};
+        const finish = () => {
+          if (job !== parseJobs[s]) { worker.terminate(); return; }
+          worker.terminate();
+          const names = Object.keys(sheets);
+          if (!names.length) { info.textContent = '檔案沒有可讀取的工作表或資料列'; return; }
+          setSide(s, { name: fileName, sheets, sheet: names[0] });
+        };
+        worker.onmessage = e => {
+          if (job !== parseJobs[s]) { worker.terminate(); return; }
+          const m = e.data || {};
+          if (m.type === 'start') { fileName = m.name || fileName; }
+          else if (m.type === 'sheet-start') sheets[m.name] = [];
+          else if (m.type === 'rows') (sheets[m.name] || (sheets[m.name] = [])).push(...m.rows);
+          else if (m.type === 'reset') sheets[m.name] = [];
+          else if (m.type === 'progress') info.textContent = `背景解析中… 已處理約 ${Number(m.rows || 0).toLocaleString()} 列`;
+          else if (m.type === 'done') finish();
+          else if (m.type === 'error') { worker.terminate(); info.textContent = '讀取失敗：' + m.message; }
+        };
+        worker.onerror = e => { worker.terminate(); fallback(Error(e.message || 'Worker 錯誤')); };
+        worker.postMessage(payload.file ? { type: 'file', id: job, file: payload.file } : { type: 'text', id: job, name: fileName, text: payload.text });
+      }
+      function loadFile(s, f) {
+        if (!f) return;
+        parseInWorker(s, { file: f });
       }
       ['a', 'b'].forEach(s => {
         const K = s.toUpperCase(),
@@ -939,7 +1018,7 @@
           tm = setTimeout(() => {
             const t = e.target.value;
             if (!t.trim()) return;
-            setSide(s, { name: '貼上內容', sheets: { 貼上: parseText(t) }, sheet: '貼上' });
+            parseInWorker(s, { name: '貼上內容', text: t });
           }, 400);
         };
       });
@@ -967,7 +1046,10 @@
       $('keys').onchange = e => {
         if (e.target.classList.contains('kc')) e.target.checked ? selKeys.add(e.target.value) : selKeys.delete(e.target.value);
       };
-      $('tgo').onclick = () => {
+      $('tgo').onclick = async () => {
+        const compareButton = $('tgo');
+        compareButton.disabled = true;
+        try {
         const tr = $('trim').checked,
           ic = $('tic').checked;
         const nv = v => {
@@ -989,52 +1071,36 @@
           return o;
         };
         const keyOf = (o, i) => (pos ? String(i) : keys.map(k => nv(o[k] ?? '')).join('\u0001'));
+        const yieldUI = () => new Promise(resolve => setTimeout(resolve, 0));
         let dup = 0;
         const mapB = new Map();
-        B.body.forEach((r, i) => {
-          const o = obj(B, r),
-            k = keyOf(o, i);
-          let n = 0,
-            kk = k;
-          while (mapB.has(kk)) {
-            n++;
-            kk = k + '\u0002' + n;
-          }
-          if (n) dup++;
-          mapB.set(kk, { o, rb: i + B.off, used: false });
-        });
-        const seen = new Map(),
-          res = [],
-          st = { add: 0, del: 0, mod: 0, same: 0 };
-        A.body.forEach((r, i) => {
-          const o = obj(A, r),
-            k = keyOf(o, i),
-            c = seen.get(k) || 0;
+        for (let i = 0; i < B.body.length; i++) {
+          const r = B.body[i], o = obj(B, r), k = keyOf(o, i);
+          let bucket = mapB.get(k);
+          if (!bucket) mapB.set(k, (bucket = [])); else dup++;
+          bucket.push({ o, rb: i + B.off, used: false });
+          if (i && i % 2000 === 0) { $('sum').textContent = `建立索引中 ${i.toLocaleString()} / ${B.body.length.toLocaleString()} 列…`; await yieldUI(); }
+        }
+        const seen = new Map(), res = [], st = { add: 0, del: 0, mod: 0, same: 0 };
+        for (let i = 0; i < A.body.length; i++) {
+          const r = A.body[i], o = obj(A, r), k = keyOf(o, i), c = seen.get(k) || 0;
           seen.set(k, c + 1);
           if (c) dup++;
-          const m = mapB.get(c ? k + '\u0002' + c : k),
-            ra = i + A.off;
-          if (!m) {
-            res.push({ s: 'del', a: o, ra });
-            st.del++;
-            return;
+          const bucket = mapB.get(k), m = bucket && bucket[c], ra = i + A.off;
+          if (!m) { res.push({ s: 'del', a: o, ra }); st.del++; }
+          else {
+            m.used = true;
+            const d = both.filter(col => nv(o[col]) !== nv(m.o[col]));
+            if (d.length) { res.push({ s: 'mod', a: o, b: m.o, d, ra, rb: m.rb }); st.mod++; }
+            else { res.push({ s: 'same', a: o, b: m.o, d: [], ra, rb: m.rb }); st.same++; }
           }
-          m.used = true;
-          const d = both.filter(col => nv(o[col]) !== nv(m.o[col]));
-          if (d.length) {
-            res.push({ s: 'mod', a: o, b: m.o, d, ra, rb: m.rb });
-            st.mod++;
-          } else {
-            res.push({ s: 'same', a: o, b: m.o, d: [], ra, rb: m.rb });
-            st.same++;
-          }
-        });
-        mapB.forEach(m => {
-          if (!m.used) {
-            res.push({ s: 'add', b: m.o, rb: m.rb });
-            st.add++;
-          }
-        });
+          if (i && i % 2000 === 0) { $('sum').textContent = `比對中 ${i.toLocaleString()} / ${A.body.length.toLocaleString()} 列…`; await yieldUI(); }
+        }
+        let processed = 0;
+        for (const bucket of mapB.values()) for (const m of bucket) {
+          if (!m.used) { res.push({ s: 'add', b: m.o, rb: m.rb }); st.add++; }
+          if (++processed % 4000 === 0) await yieldUI();
+        }
         LAST = {
           res,
           cols,
@@ -1054,6 +1120,11 @@
           .join('');
         $('resSec').style.display = '';
         renderTable();
+        } catch (error) {
+          $('sum').textContent = '比對失敗：' + (error && error.message ? error.message : String(error));
+        } finally {
+          compareButton.disabled = !(S.a && S.b);
+        }
       };
       $('flt').onchange = () => renderTable();
       function renderTable() {

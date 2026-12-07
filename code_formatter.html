@@ -728,20 +728,56 @@
             endOfLine: 'lf',
           };
         }
+        let formatWorker = null, formatWorkerSeq = 0;
+        const formatWorkerPending = new Map();
+        function requestFormatWorker(payload) {
+          return new Promise((resolve, reject) => {
+            try {
+              if (!formatWorker) {
+                formatWorker = new Worker('code_formatter_worker.js', { type: 'module' });
+                formatWorker.onmessage = e => {
+                  const m = e.data || {}, pending = formatWorkerPending.get(m.id);
+                  if (!pending) return;
+                  formatWorkerPending.delete(m.id);
+                  if (m.type === 'done') pending.resolve(m.output);
+                  else { const err = Error(m.message || '背景格式化失敗'); if (m.loc) err.loc = m.loc; pending.reject(err); }
+                };
+                formatWorker.onerror = e => {
+                  const err = Error(e.message || '格式化 Worker 載入失敗');
+                  for (const item of formatWorkerPending.values()) item.reject(err);
+                  formatWorkerPending.clear();
+                  formatWorker.terminate(); formatWorker = null;
+                };
+              }
+              const id = ++formatWorkerSeq;
+              formatWorkerPending.set(id, { resolve, reject });
+              formatWorker.postMessage({ ...payload, id });
+            } catch (e) { reject(e); }
+          });
+        }
         async function prettierFormat(text, l) {
+          if (text.length >= 16000 && typeof Worker !== 'undefined') {
+            try { return await requestFormatWorker({ engine: 'prettier', text, options: prettierOpts(l), plugins: LANGS[l].plugins }); }
+            catch (workerError) { console.warn('Prettier Worker 失敗，改用主執行緒備援：', workerError); }
+          }
           const p = await ensurePrettier();
           const plugins = await Promise.all(LANGS[l].plugins.map(loadPlugin));
           return p.format(text, { ...prettierOpts(l), plugins });
         }
         async function sqlFormat(text) {
-          const m = await ensureSql();
-          return m.format(text, {
+          const options = {
             language: $('sqld').value,
             tabWidth: tabW(),
             useTabs: tabsOn(),
             keywordCase: 'upper',
             linesBetweenQueries: 2,
-          });
+          };
+          if (text.length >= 16000 && typeof Worker !== 'undefined') {
+            try { return await requestFormatWorker({ engine: 'sql', text, options }); }
+            catch (workerError) { console.warn('SQL Worker 失敗，改用主執行緒備援：', workerError); }
+          }
+          const m = await ensureSql();
+          return m.format(text, options);
         }
         function ruffWorkspace(mod) {
           const settings = {
@@ -801,7 +837,7 @@
             }
             result.value = out;
             updateCounts();
-            showDiff(text, out);
+            await showDiff(text, out);
             setStatus(
               out === text
                 ? '格式化完成：內容與原始碼相同（已是標準格式）。'
@@ -1395,17 +1431,63 @@
           if (a.length && a[a.length - 1] === '') a.pop(); // 結尾換行不當成多一行
           return a;
         };
-        function showDiff(before, after) {
-          diffState = { before, after, open: new Set(), cur: -1 };
-          $('diffSection').style.display = 'block';
-          renderDiff(true);
+        function diffRowsFromPacked(A, B, result) {
+          const packed = new Int32Array(result.buffer), rows = [];
+          let i = 0, inl = 0;
+          const opAt = k => packed[k * 3];
+          while (i < result.count) {
+            const op = opAt(i), x = packed[i * 3 + 1], y = packed[i * 3 + 2];
+            if (op === 0) { rows.push({ t: 'eq', a: x + 1, b: y + 1, ha: esc(A[x]), hb: esc(B[y]) }); i++; continue; }
+            const dels = [], adds = [];
+            while (i < result.count && opAt(i) !== 0) {
+              const kind = opAt(i), p = i * 3;
+              if (kind === 1) dels.push(packed[p + 1]);
+              else adds.push(packed[p + 2]);
+              i++;
+            }
+            const paired = Math.min(dels.length, adds.length);
+            for (let q = 0; q < paired; q++) {
+              const ia = dels[q], ib = adds[q], inline = inl++ < 400 ? inlineDiff(A[ia], B[ib]) : null;
+              rows.push({ t: 'chg', a: ia + 1, b: ib + 1, ha: inline ? inline.a : esc(A[ia]), hb: inline ? inline.b : esc(B[ib]) });
+            }
+            for (let q = paired; q < dels.length; q++) rows.push({ t: 'del', a: dels[q] + 1, ha: esc(A[dels[q]]) });
+            for (let q = paired; q < adds.length; q++) rows.push({ t: 'add', b: adds[q] + 1, hb: esc(B[adds[q]]) });
+          }
+          rows.big = !!result.big;
+          return rows;
         }
-        function renderDiff(rebuild) {
+        function diffRowsWorker(textA, textB, ignoreWs) {
+          return new Promise((resolve, reject) => {
+            let worker;
+            try { worker = new Worker('compare_diff_worker.js'); } catch (e) { reject(e); return; }
+            const finish = (fn, value) => { worker.terminate(); fn(value); };
+            worker.onmessage = e => { const m = e.data || {}; if (m.type === 'done') finish(resolve, m); else if (m.type === 'error') finish(reject, Error(m.message || '差異計算失敗')); };
+            worker.onerror = e => finish(reject, Error(e.message || '差異 Worker 載入失敗'));
+            worker.postMessage({ textA, textB, collapseWs: ignoreWs });
+          });
+        }
+        async function buildRowsAsync(before, after, ignoreWs) {
+          const A = splitLines(before), B = splitLines(after);
+          if (A.length + B.length > 1200 && typeof Worker !== 'undefined') {
+            try { return diffRowsFromPacked(A, B, await diffRowsWorker(before, after, ignoreWs)); }
+            catch (workerError) { console.warn('格式化差異 Worker 失敗，改用相容演算法：', workerError); }
+          }
+          return buildRows(A, B, ignoreWs);
+        }
+        async function showDiff(before, after) {
+          diffState = { before, after, open: new Set(), cur: -1, token: 0 };
+          $('diffSection').style.display = 'block';
+          await renderDiff(true);
+        }
+        async function renderDiff(rebuild) {
           const st = diffState;
           if (!st) return;
           if (rebuild || st.ws !== $('dWs').checked) {
+            const token = ++st.token;
             st.ws = $('dWs').checked;
-            st.rows = buildRows(splitLines(st.before), splitLines(st.after), st.ws);
+            $('diffStat').textContent = '正在背景計算差異…';
+            st.rows = await buildRowsAsync(st.before, st.after, st.ws);
+            if (diffState !== st || token !== st.token) return;
             st.open = new Set();
             st.cur = -1;
           }

@@ -1498,18 +1498,21 @@ ${imageSections}
         mgRender();
       };
       $('mgGo').onclick = busy($('mgGo'), $('mgMsg'), async () => {
-        const out = await PDFLib.PDFDocument.create();
-        for (let k = 0; k < mg.length; k++) {
-          $('mgMsg').textContent = `處理中 ${k + 1}/${mg.length}...`;
-          let d;
-          try {
-            d = await PDFLib.PDFDocument.load(await mg[k].arrayBuffer());
-          } catch (e) {
-            throw Error(mg[k].name + ' 無法讀取（可能已加密，請先解鎖）');
+        let bytes;
+        try {
+          const result = await pdfWorkerRequest({ mode: 'merge', files: mg }, msg => ($('mgMsg').textContent = msg));
+          bytes = result.buffer;
+        } catch (workerError) {
+          console.warn('PDF 合併 Worker 失敗，改用主執行緒備援：', workerError);
+          const out = await PDFLib.PDFDocument.create();
+          for (let k = 0; k < mg.length; k++) {
+            $('mgMsg').textContent = `處理中 ${k + 1}/${mg.length}...`;
+            const d = await PDFLib.PDFDocument.load(await mg[k].arrayBuffer());
+            (await out.copyPages(d, d.getPageIndices())).forEach(q => out.addPage(q));
           }
-          (await out.copyPages(d, d.getPageIndices())).forEach(q => out.addPage(q));
+          bytes = await out.save();
         }
-        dl(new Blob([await out.save()], PDFT), 'merged.pdf');
+        dl(new Blob([bytes], PDFT), 'merged.pdf');
         $('mgMsg').textContent = '完成';
       });
       // 拆分
@@ -1529,39 +1532,40 @@ ${imageSections}
             return { tag: a === b ? 'p' + a : `p${a}-${b}`, idx: Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i) };
           });
       $('spGo').onclick = busy($('spGo'), $('spMsg'), async () => {
-        const src = await PDFLib.PDFDocument.load(await sp.arrayBuffer()),
-          n = src.getPageCount(),
-          mode = $('spMode').value;
-        let g;
-        if (mode === 'each')
-          g = Array.from({ length: n }, (_, i) => ({ tag: 'p' + String(i + 1).padStart(String(n).length, '0'), idx: [i] }));
-        else {
-          g = parseR($('spRange').value, n);
-          if (!g.length) throw Error('請輸入頁碼');
-          if (mode === 'extract') g = [{ tag: 'extract', idx: g.flatMap(x => x.idx) }];
+        const mode = $('spMode').value;
+        let result;
+        try {
+          result = await pdfWorkerRequest({ mode: 'split', file: sp, splitMode: mode, range: $('spRange').value }, msg => ($('spMsg').textContent = msg));
+        } catch (workerError) {
+          console.warn('PDF 拆分 Worker 失敗，改用主執行緒備援：', workerError);
+          const src = await PDFLib.PDFDocument.load(await sp.arrayBuffer()), n = src.getPageCount();
+          let g;
+          if (mode === 'each') g = Array.from({ length: n }, (_, i) => ({ tag: 'p' + String(i + 1).padStart(String(n).length, '0'), idx: [i] }));
+          else { g = parseR($('spRange').value, n); if (!g.length) throw Error('請輸入頁碼'); if (mode === 'extract') g = [{ tag: 'extract', idx: g.flatMap(x => x.idx) }]; }
+          const output = [];
+          for (const item of g) { const d = await PDFLib.PDFDocument.create(); (await d.copyPages(src, item.idx)).forEach(q => d.addPage(q)); const saved = await d.save(); output.push({ tag: item.tag, buffer: saved.slice().buffer }); }
+          result = { pageCount: n, files: output };
         }
-        const mk = async idx => {
-          const d = await PDFLib.PDFDocument.create();
-          (await d.copyPages(src, idx)).forEach(q => d.addPage(q));
-          return d.save();
-        };
-        if (g.length === 1) {
-          dl(new Blob([await mk(g[0].idx)], PDFT), `${stem(sp)}_${g[0].tag}.pdf`);
-        } else {
+        const outputs = result.files || [];
+        if (outputs.length === 1) dl(new Blob([outputs[0].buffer], PDFT), `${stem(sp)}_${outputs[0].tag}.pdf`);
+        else {
           const z = new JSZip();
-          for (const x of g) z.file(`${stem(sp)}_${x.tag}.pdf`, await mk(x.idx));
+          for (const item of outputs) z.file(`${stem(sp)}_${item.tag}.pdf`, new Uint8Array(item.buffer));
           dl(await z.generateAsync({ type: 'blob' }), stem(sp) + '_split.zip');
         }
-        $('spMsg').textContent = `完成（共 ${n} 頁，輸出 ${g.length} 個檔）`;
+        $('spMsg').textContent = `完成（共 ${result.pageCount} 頁，輸出 ${outputs.length} 個檔）`;
       });
       // 壓縮
       pick('cpIn', 'cpInfo', 'cpGo', f => (cp = f));
       $('cpGo').onclick = busy($('cpGo'), $('cpMsg'), async () => {
         const m = $('cpMode').value;
         let blob;
-        if (m === 'light')
-          blob = new Blob([await (await PDFLib.PDFDocument.load(await cp.arrayBuffer())).save({ useObjectStreams: true })], PDFT);
-        else {
+        if (m === 'light') {
+          let bytes;
+          try { bytes = (await pdfWorkerRequest({ mode: 'compress', file: cp }, msg => ($('cpMsg').textContent = msg))).buffer; }
+          catch (workerError) { console.warn('PDF 壓縮 Worker 失敗，改用主執行緒備援：', workerError); bytes = await (await PDFLib.PDFDocument.load(await cp.arrayBuffer())).save({ useObjectStreams: true }); }
+          blob = new Blob([bytes], PDFT);
+        } else {
           const [s, q] = m === 'mid' ? [1.5, 0.75] : [1, 0.5];
           blob = await rasterToPdf(cp, '', s, q, (i, n) => ($('cpMsg').textContent = `處理中 ${i}/${n} 頁...`));
         }
@@ -1664,20 +1668,16 @@ ${imageSections}
       };
       $('pgGrid').ondragend = () => (dragK = -1);
       $('pgGo').onclick = busy($('pgGo'), $('pgMsg'), async () => {
-        const src = await PDFLib.PDFDocument.load(await pgSrc.arrayBuffer()),
-          out = await PDFLib.PDFDocument.create(),
-          keep = pg.filter(p => !p.del);
-        (
-          await out.copyPages(
-            src,
-            keep.map(p => p.i)
-          )
-        ).forEach((q, j) => {
-          const r = keep[j].rot;
-          if (r) q.setRotation(PDFLib.degrees((q.getRotation().angle + r) % 360));
-          out.addPage(q);
-        });
-        dl(new Blob([await out.save()], PDFT), stem(pgSrc) + '_edited.pdf');
+        const keep = pg.filter(p => !p.del);
+        let bytes;
+        try { bytes = (await pdfWorkerRequest({ mode: 'pages', file: pgSrc, pages: keep }, msg => ($('pgMsg').textContent = msg))).buffer; }
+        catch (workerError) {
+          console.warn('PDF 頁面管理 Worker 失敗，改用主執行緒備援：', workerError);
+          const src = await PDFLib.PDFDocument.load(await pgSrc.arrayBuffer()), out = await PDFLib.PDFDocument.create();
+          (await out.copyPages(src, keep.map(p => p.i))).forEach((q, j) => { const r = keep[j].rot; if (r) q.setRotation(PDFLib.degrees((q.getRotation().angle + r) % 360)); out.addPage(q); });
+          bytes = await out.save();
+        }
+        dl(new Blob([bytes], PDFT), stem(pgSrc) + '_edited.pdf');
         $('pgMsg').textContent = `完成（輸出 ${keep.length} 頁）`;
       });
       // 浮水印與頁碼（文字先畫成透明 PNG 再嵌入，所以支援中文）
@@ -1938,6 +1938,23 @@ ${imageSections}
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
       const MAX_FILE_BYTES = 100 * 1024 * 1024,
         MAX_PDF_PAGES = 200;
+      function pdfWorkerRequest(message, onProgress) {
+        return new Promise((resolve, reject) => {
+          let worker;
+          try { worker = new Worker('pdf_ops_worker.js'); }
+          catch (e) { reject(e); return; }
+          let settled = false;
+          const finish = (fn, value) => { if (settled) return; settled = true; worker.terminate(); fn(value); };
+          worker.onmessage = e => {
+            const m = e.data || {};
+            if (m.type === 'progress') { if (onProgress) onProgress(m.message || '背景處理中…'); }
+            else if (m.type === 'done') finish(resolve, m);
+            else if (m.type === 'error') finish(reject, Error(m.message || 'PDF 背景處理失敗'));
+          };
+          worker.onerror = e => finish(reject, Error(e.message || 'PDF 背景工作緒載入失敗'));
+          worker.postMessage(message);
+        });
+      }
       let sourceFile = null,
         kind = '',
         pdfDoc = null,

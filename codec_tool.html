@@ -511,7 +511,11 @@
         D = { u, mt, ext };
         const isText = ['txt', 'json', 'html', 'svg'].includes(t.e);
         binOut = !isText;
-        $('tout').value = isText ? utf8(u) : `（${t.n}，${size(u.length)}，不是文字；請看下方預覽，或下載檔案）`;
+        if (isText) {
+          const LIM = 200000;
+          const preview = utf8(u.subarray(0, Math.min(u.length, LIM)));
+          $('tout').value = u.length > LIM ? preview + '\n…（大型文字檔僅預覽前 200,000 位元組；下載仍為完整檔案）' : preview;
+        } else $('tout').value = `（${t.n}，${size(u.length)}，不是文字；請看下方預覽，或下載檔案）`;
         $('tinfo').style.display = $('tact').style.display = '';
         $('tinfo').innerHTML = `偵測結果：<b>${t.n}</b>｜大小 ${size(u.length)}｜MIME：${mt}`;
         if (!$('tname').dataset.u) $('tname').value = 'decoded.' + ext;
@@ -526,19 +530,72 @@
             '<div class="warn" style="text-align:left">這是可執行檔，已停用預覽。請先確認來源可信，再下載；建議先用防毒軟體掃描，且不要直接執行。</div>';
         else if (binOut) p.innerHTML = '<p class="tip">此類型無法在瀏覽器預覽，請直接下載。</p>';
       }
-      function run(m) {
+      async function showBlob(blob) {
+        const fullForSmall = blob.size <= 2 * 1048576;
+        const first = new Uint8Array(await blob.slice(0, fullForSmall ? blob.size : 262144).arrayBuffer());
+        let sample = first;
+        if (blob.size > 524288 && first[0] === 0x50 && first[1] === 0x4b) {
+          const tail = new Uint8Array(await blob.slice(Math.max(0, blob.size - 262144)).arrayBuffer());
+          sample = new Uint8Array(first.length + tail.length);
+          sample.set(first); sample.set(tail, first.length);
+        }
+        const t = sniff(sample, blob.size);
+        let ext = t.e, mt = t.m;
+        if (hintMime && (t.e === 'bin' || t.e === 'txt')) {
+          mt = hintMime;
+          ext = (hintMime.split('/')[1] || 'bin').split('+')[0].replace('plain', 'txt').replace('jpeg', 'jpg');
+        }
+        D = { u: blob, mt, ext };
+        const isText = ['txt', 'json', 'html', 'svg'].includes(t.e);
+        binOut = !isText;
+        if (isText) {
+          const LIM = 200000;
+          const previewBytes = new Uint8Array(await blob.slice(0, LIM).arrayBuffer());
+          const preview = utf8(previewBytes);
+          $('tout').value = blob.size > LIM ? preview + '\n…（大型文字檔僅預覽前 200,000 位元組；下載仍為完整檔案）' : preview;
+        } else $('tout').value = `（${t.n}，${size(blob.size)}，不是文字；請看下方預覽，或下載檔案）`;
+        $('tinfo').style.display = $('tact').style.display = '';
+        $('tinfo').innerHTML = `偵測結果：<b>${t.n}</b>｜大小 ${size(blob.size)}｜MIME：${mt}`;
+        if (!$('tname').dataset.u) $('tname').value = 'decoded.' + ext;
+        pu = URL.createObjectURL(blob);
+        const p = $('tprev');
+        if (t.e === 'svg' || (mt.startsWith('image/') && mt !== 'image/heic')) p.innerHTML = `<img src="${pu}" alt="預覽">`;
+        else if (mt.startsWith('audio/')) p.innerHTML = `<audio controls src="${pu}"></audio>`;
+        else if (mt.startsWith('video/')) p.innerHTML = `<video controls src="${pu}"></video>`;
+        else if (mt === 'application/pdf') p.innerHTML = `<iframe src="${pu}" title="PDF 預覽"></iframe>`;
+        else if (/executable|mach|java-vm|wasm|portable/.test(mt)) p.innerHTML = '<div class="warn" style="text-align:left">這是可執行檔，已停用預覽。請先確認來源可信，再下載；建議先用防毒軟體掃描，且不要直接執行。</div>';
+        else if (binOut) p.innerHTML = '<p class="tip">此類型無法在瀏覽器預覽，請直接下載。</p>';
+      }
+      async function decodeBase64Worker(raw) {
+        if (typeof Worker === 'undefined') return b64ToBytes(raw);
+        const worker = new Worker('codec_base64_worker.js');
+        const blob = new Blob([raw], { type: 'text/plain' });
+        return new Promise((resolve, reject) => {
+          worker.onmessage = e => {
+            const m = e.data || {};
+            if (m.type === 'progress') $('terr').textContent = `背景解碼中 ${Math.round((m.progress || 0) * 100)}%…`;
+            else if (m.type === 'decoded') { worker.terminate(); resolve(m.blob); }
+            else if (m.type === 'error') { worker.terminate(); reject(Error(m.message || 'Base64 解碼失敗')); }
+          };
+          worker.onerror = e => { worker.terminate(); reject(Error(e.message || 'Base64 Worker 載入失敗')); };
+          worker.postMessage({ type: 'decode-blob', id: 1, blob });
+        });
+      }
+      async function run(m) {
         $('terr').textContent = '';
         clearRes();
         let k = $('fmt').value;
         if (m === 'd' && k !== 'b64' && k !== 'b64u' && /data:[^,]*;base64,/i.test($('tin').value)) {
-          k = 'b64';
-          $('fmt').value = k;
-          hint();
+          k = 'b64'; $('fmt').value = k; hint();
         }
         const c = CODECS[k];
         try {
           hintMime = '';
-          if (m === 'd' && c.db) showBytes(c.db($('tin').value));
+          if (m === 'd' && c.db && (k === 'b64' || k === 'b64u') && $('tin').value.length >= 1000000) {
+            const raw = extractB64($('tin').value);
+            try { await showBlob(await decodeBase64Worker(raw)); }
+            catch (workerError) { console.warn('Base64 Worker 失敗，改用主執行緒備援：', workerError); showBytes(c.db($('tin').value)); }
+          } else if (m === 'd' && c.db) showBytes(c.db($('tin').value));
           else $('tout').value = c[m]($('tin').value);
         } catch (e) {
           $('tout').value = '';
@@ -560,7 +617,7 @@
         if (!binOut) copy($('tout').value, e.target);
       };
       $('tname').oninput = () => ($('tname').dataset.u = 1);
-      $('tsave').onclick = () => D && dl(new Blob([D.u], { type: D.mt }), $('tname').value.trim() || 'decoded.' + D.ext);
+      $('tsave').onclick = () => D && dl(D.u instanceof Blob ? D.u : new Blob([D.u], { type: D.mt }), $('tname').value.trim() || 'decoded.' + D.ext);
       $('tfile').onchange = async e => {
         const f = e.target.files[0];
         if (f) {
@@ -577,43 +634,98 @@
         clearRes();
       };
 
-      /* ---------- 檔案 → Base64 ---------- */
-      let F = null;
-      const mk = (f, raw) => {
-        const m = f.type || 'application/octet-stream';
-        const mode = $('fmode').value;
-        if (mode === 'uri') return `data:${m};base64,${raw}`;
-        if (mode === 'url') return raw.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        if (mode === 'wrap') return raw.replace(/.{76}/g, '$&\n');
-        if (mode === 'html') return `<img src="data:${m};base64,${raw}" alt="">`;
-        return raw;
-      };
+      /* ---------- 檔案 → Base64（串流切片＋Worker） ---------- */
+      let F = null, base64Job = 0;
+      function* base64OutputChunks(file, parts, mode) {
+        const mime = file.type || 'application/octet-stream';
+        if (mode === 'uri') yield `data:${mime};base64,`;
+        if (mode === 'html') yield `<img src="data:${mime};base64,`;
+        let col = 0;
+        for (let i = 0; i < parts.length; i++) {
+          let part = parts[i];
+          if (mode === 'url') {
+            part = part.replace(/\+/g, '-').replace(/\//g, '_');
+            if (i === parts.length - 1) part = part.replace(/=+$/, '');
+            if (part) yield part;
+          } else if (mode === 'wrap') {
+            let pos = 0;
+            while (pos < part.length) {
+              const take = Math.min(76 - col, part.length - pos);
+              yield part.slice(pos, pos + take);
+              pos += take; col += take;
+              if (col === 76) { yield '\n'; col = 0; }
+            }
+          } else if (part) yield part;
+        }
+        if (mode === 'html') yield '" alt="">';
+      }
+      function base64OutputLength(file, encodedLength, mode) {
+        let n = encodedLength;
+        if (mode === 'url') n -= file.size % 3 === 1 ? 2 : file.size % 3 === 2 ? 1 : 0;
+        if (mode === 'wrap') n += Math.floor(encodedLength / 76);
+        const mime = file.type || 'application/octet-stream';
+        if (mode === 'uri') n += (`data:${mime};base64,`).length;
+        if (mode === 'html') n += (`<img src="data:${mime};base64,`).length + '" alt="">'.length;
+        return n;
+      }
+      function previewBase64(file, parts, mode, limit) {
+        let out = '';
+        for (const part of base64OutputChunks(file, parts, mode)) {
+          if (out.length >= limit) break;
+          out += part.slice(0, limit - out.length);
+        }
+        return out;
+      }
       function showF() {
         if (!F) return;
-        const t = mk(F.file, F.raw);
-        F.text = t;
-        const LIM = 200000;
-        $('fout').style.display = '';
-        $('fopt').style.display = '';
-        $('fout').value =
-          t.length > LIM
-            ? t.slice(0, LIM) + '\n…（內容過長，這裡只顯示前 ' + LIM.toLocaleString() + ' 字元；「複製」與「下載」仍為完整內容）'
-            : t;
-        $('fnote').textContent =
-          `編碼後 ${t.length.toLocaleString()} 字元，約為原檔的 ${((t.length / Math.max(F.file.size, 1)) * 100).toFixed(0)}%。`;
+        const mode = $('fmode').value, rawLength = Math.ceil(F.file.size / 3) * 4;
+        const total = base64OutputLength(F.file, rawLength, mode), LIM = 200000;
+        $('fout').style.display = $('fopt').style.display = '';
+        $('fout').value = previewBase64(F.file, F.parts, mode, LIM) + (total > LIM ? '\n…（內容過長，這裡只顯示前 ' + LIM.toLocaleString() + ' 字元；「複製」與「下載」仍為完整內容）' : '');
+        $('fnote').textContent = `編碼後 ${total.toLocaleString()} 字元，約為原檔的 ${((total / Math.max(F.file.size, 1)) * 100).toFixed(0)}%。完整資料以分段方式保留。`;
       }
       async function doFile(f) {
         if (!f) return;
+        const job = ++base64Job;
         $('finfo').style.display = '';
-        $('finfo').textContent = '處理中…';
-        try {
+        $('finfo').textContent = '準備背景分段編碼…';
+        const parts = [];
+        if (typeof Worker !== 'undefined') {
+          let worker;
+          try { worker = new Worker('codec_base64_worker.js'); }
+          catch (e) { worker = null; }
+          if (worker) {
+            try { await new Promise((resolve, reject) => {
+              worker.onmessage = e => {
+                if (job !== base64Job) { worker.terminate(); resolve(); return; }
+                const m = e.data || {};
+                if (m.type === 'progress') $('finfo').textContent = `背景編碼中 ${Math.round((m.progress || 0) * 100)}%…`;
+                else if (m.type === 'chunk') parts.push(m.part);
+                else if (m.type === 'done') { worker.terminate(); resolve(); }
+                else if (m.type === 'error') { worker.terminate(); reject(Error(m.message)); }
+              };
+              worker.onerror = e => { worker.terminate(); reject(Error(e.message || 'Base64 Worker 載入失敗')); };
+              worker.postMessage({ type: 'encode-file', id: job, file: f, chunkSize: 3 * 1024 * 1024 });
+            }); } catch (workerError) {
+              console.warn('Base64 Worker 失敗，改用相容處理：', workerError);
+              parts.length = 0;
+              const u = new Uint8Array(await f.arrayBuffer()), raw = bytesToB64(u);
+              for (let i = 0; i < raw.length; i += 128 * 1024) parts.push(raw.slice(i, i + 128 * 1024));
+            }
+          } else {
+            const u = new Uint8Array(await f.arrayBuffer());
+            const raw = bytesToB64(u);
+            for (let i = 0; i < raw.length; i += 128 * 1024) parts.push(raw.slice(i, i + 128 * 1024));
+          }
+        } else {
           const u = new Uint8Array(await f.arrayBuffer());
-          F = { file: f, raw: bytesToB64(u) };
-          $('finfo').textContent = `${f.name}｜${f.type || '未知類型'}｜${size(f.size)}`;
-          showF();
-        } catch (e) {
-          $('finfo').textContent = '讀取失敗：' + e.message;
+          const raw = bytesToB64(u);
+          for (let i = 0; i < raw.length; i += 128 * 1024) parts.push(raw.slice(i, i + 128 * 1024));
         }
+        if (job !== base64Job) return;
+        F = { file: f, parts };
+        $('finfo').textContent = `${f.name}｜${f.type || '未知類型'}｜${size(f.size)}`;
+        showF();
       }
       $('ffile').onchange = e => doFile(e.target.files[0]);
       const dz = $('fdrop');
@@ -632,13 +744,21 @@
       dz.addEventListener('drop', e => doFile(e.dataTransfer.files[0]));
       $('fmode').onchange = showF;
       $('fclr').onclick = () => {
+        ++base64Job;
         F = null;
         $('ffile').value = '';
         $('finfo').style.display = $('fopt').style.display = $('fout').style.display = 'none';
         $('fout').value = $('fnote').textContent = '';
       };
-      $('fcopy').onclick = e => F && copy(F.text, e.target);
-      $('fsave').onclick = () => F && dl(new Blob([F.text], { type: 'text/plain' }), F.file.name + '.base64.txt');
+      $('fcopy').onclick = e => {
+        if (!F) return;
+        const text = Array.from(base64OutputChunks(F.file, F.parts, $('fmode').value)).join('');
+        copy(text, e.target);
+      };
+      $('fsave').onclick = () => {
+        if (!F) return;
+        dl(new Blob(Array.from(base64OutputChunks(F.file, F.parts, $('fmode').value)), { type: 'text/plain;charset=utf-8' }), F.file.name + '.base64.txt');
+      };
 
       /* ---------- Base64 → 檔案 ---------- */
       const SIG = [
@@ -687,7 +807,7 @@
         for (const [k, e, m, n] of K) if (z.includes(k)) return { e, m, n };
         return d;
       }
-      function sniff(u) {
+      function sniff(u, totalLength = u.length) {
         const h = hx(u.subarray(0, 16)).join('').toUpperCase();
         for (const [s, e, m, n] of SIG) if (h.startsWith(s)) return s === '504B0304' ? zipKind(u, { e, m, n }) : { e, m, n };
         if (h.startsWith('52494646')) {
@@ -705,15 +825,12 @@
               : { e: 'mp4', m: 'video/mp4', n: 'MP4／MOV 影片' };
         }
         try {
-          const full = utf8(u),
-            t = full.slice(0, 4096).trimStart();
+          const t = new TextDecoder('utf-8').decode(u.subarray(0, Math.min(u.length, 4096))).trimStart();
           if (/^<svg|^<\?xml[\s\S]*<svg/i.test(t)) return { e: 'svg', m: 'image/svg+xml', n: 'SVG 圖片' };
           if (/^<!doctype html|^<html/i.test(t)) return { e: 'html', m: 'text/html', n: 'HTML 文字' };
           if (/^[\[{]/.test(t)) {
-            try {
-              JSON.parse(full);
-              return { e: 'json', m: 'application/json', n: 'JSON 文字' };
-            } catch (e) {}
+            if (totalLength > 2 * 1048576) return { e: 'json', m: 'application/json', n: 'JSON 文字（大型檔案依開頭初步判斷）' };
+            try { JSON.parse(utf8(u)); return { e: 'json', m: 'application/json', n: 'JSON 文字' }; } catch (e) {}
           }
           if (!/[\x00-\x08\x0e-\x1f]/.test(t)) return { e: 'txt', m: 'text/plain', n: '純文字' };
         } catch (e) {}
@@ -918,7 +1035,7 @@
       const ALG = ['MD5', 'SHA-1', 'SHA-256', 'SHA-384', 'SHA-512', 'CRC32', 'Adler-32'];
       const SHA_LIM = 512 * 1048576;
       let HR = [];
-      async function hashFile(f, onp) {
+      async function hashFileFallback(f, onp) {
         const md5 = MD5(),
           CH = 4 * 1048576,
           out = {};
@@ -957,6 +1074,33 @@
             } catch (e) {}
         }
         return out;
+      }
+      async function hashFile(f, onp) {
+        if (typeof Worker === 'undefined') return hashFileFallback(f, onp);
+        try {
+          return await new Promise((resolve, reject) => {
+            const worker = new Worker('codec_hash_worker.js');
+            let settled = false;
+            const finish = (fn, value) => {
+              if (settled) return;
+              settled = true;
+              worker.terminate();
+              fn(value);
+            };
+            worker.onmessage = e => {
+              const m = e.data || {};
+              if (m.type === 'progress') onp(m.progress || 0);
+              else if (m.type === 'done') { onp(1); finish(resolve, m.result); }
+              else if (m.type === 'error') finish(reject, Error(m.message || '雜湊計算失敗'));
+            };
+            worker.onerror = e => finish(reject, Error(e.message || '背景雜湊工作緒載入失敗'));
+            worker.postMessage({ file: f, shaLimit: SHA_LIM, chunkSize: 4 * 1048576 });
+          });
+        } catch (e) {
+          // Worker 不可用時保留舊版相容路徑；一般 GitHub Pages／HTTPS 環境會使用背景工作緒。
+          console.warn('雜湊 Worker 無法使用，改由主執行緒計算：', e);
+          return hashFileFallback(f, onp);
+        }
       }
       const hcase = s => ($('hup').checked ? s.toUpperCase() : s);
       const hTokens = () =>
