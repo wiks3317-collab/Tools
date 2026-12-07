@@ -108,7 +108,8 @@
         }
       }
     </style>
-  </head>
+  <script src="worker_manager.js"></script>
+</head>
   <body>
     <div class="wrap">
       <header>
@@ -340,7 +341,7 @@
       );
       // Worker
       function mk() {
-        worker = new Worker(URL.createObjectURL(new Blob([$('wsrc').textContent], { type: 'text/javascript' })), { type: 'module' });
+        worker = ToolWorkers.create(URL.createObjectURL(new Blob([$('wsrc').textContent], { type: 'text/javascript' })), { type: 'module' });
         worker.onmessage = e => {
           const m = e.data;
           if (m.type === 'dl') return onDl(m.p);

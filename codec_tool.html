@@ -198,7 +198,8 @@
         min-height: 180px;
       }
     </style>
-  </head>
+  <script src="worker_manager.js"></script>
+</head>
   <body>
     <div class="wrap">
       <header>
@@ -568,7 +569,7 @@
       }
       async function decodeBase64Worker(raw) {
         if (typeof Worker === 'undefined') return b64ToBytes(raw);
-        const worker = new Worker('codec_base64_worker.js');
+        const worker = ToolWorkers.create('workers/codec_worker.js');
         const blob = new Blob([raw], { type: 'text/plain' });
         return new Promise((resolve, reject) => {
           worker.onmessage = e => {
@@ -692,7 +693,7 @@
         const parts = [];
         if (typeof Worker !== 'undefined') {
           let worker;
-          try { worker = new Worker('codec_base64_worker.js'); }
+          try { worker = ToolWorkers.create('workers/codec_worker.js'); }
           catch (e) { worker = null; }
           if (worker) {
             try { await new Promise((resolve, reject) => {
@@ -1079,7 +1080,7 @@
         if (typeof Worker === 'undefined') return hashFileFallback(f, onp);
         try {
           return await new Promise((resolve, reject) => {
-            const worker = new Worker('codec_hash_worker.js');
+            const worker = ToolWorkers.create('workers/codec_worker.js');
             let settled = false;
             const finish = (fn, value) => {
               if (settled) return;

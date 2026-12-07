@@ -230,7 +230,8 @@
 #pane-crop .cr-chip .x{margin-left:6px;opacity:.65;padding:0 2px}
 #pane-crop .cr-chip .x:hover{opacity:1}
 </style>
-  </head>
+  <script src="worker_manager.js"></script>
+</head>
   <body>
     <div class="wrap">
       <header>
@@ -659,7 +660,7 @@ const $ = id => document.getElementById(id);
       function imageWorkerRequest(message, transfer = []) {
         return new Promise((resolve, reject) => {
           let worker;
-          try { worker = new Worker('image_ops_worker.js'); }
+          try { worker = ToolWorkers.create('workers/image_ops_worker.js'); }
           catch (e) { reject(e); return; }
           let done = false;
           const finish = (fn, value) => { if (done) return; done = true; worker.terminate(); fn(value); };

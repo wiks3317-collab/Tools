@@ -9,7 +9,8 @@
 <script src="common.js"></script><link rel="stylesheet" href="style.css">
 <style>
 .toolbar,.field-row{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:10px 0}.field-row label{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:13px}.field-row input[type=text]{width:190px}.field-row select{min-width:110px}.editors{display:grid;grid-template-columns:1fr 1fr;gap:12px}.editor{padding:0;overflow:hidden;min-width:0}.editor-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--bd)}.editor textarea{display:block;width:100%;height:min(55vh,620px);min-height:250px;resize:vertical;border:0;border-radius:0;box-shadow:none;padding:12px;font:13px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre;tab-size:2}#status{font-size:13px;color:var(--mut);min-height:24px;margin:8px 2px}#status.good{color:#2f855a}#status.error{color:#bf616a}.hint{font-size:12px;color:var(--mut)}.drop-zone{padding:12px 16px;margin-top:8px}.drop-zone input{display:none}.stats{font-size:12px;color:var(--mut)}#sheetRow[hidden],#sqlOptions[hidden]{display:none}@media(max-width:800px){.editors{grid-template-columns:1fr}.editor textarea{height:38vh;min-height:220px}}
-</style></head>
+</style><script src="worker_manager.js"></script>
+</head>
 <body><div class="wrap">
 <header><div><a class="back" href="index.html">← 返回小工具集首頁</a><h1>資料格式轉換工具</h1><p class="tagline">CSV、Excel、JSON、XML、TSV、NDJSON 等常見資料格式互相轉換，並可產生 SQL INSERT。</p></div><div class="themes" id="themes">主題：</div></header>
 <div class="privacy">隱私：檔案解析、資料轉換及預覽均在瀏覽器本機執行，不會上傳檔案，也不使用外部轉換套件。大型 CSV 逐列串流解析；大型 JSON 物件陣列採兩階段串流解析（先掃描欄位，再逐筆轉換），均由本機 Web Worker 背景處理；XLSX 以瀏覽器內建解壓縮能力讀取。</div>
@@ -36,7 +37,7 @@ const count=()=>{if(countQueued)return;countQueued=true;requestAnimationFrame(()
 const setPreview=(el,value)=>{el.value=value.length>PREVIEW_LIMIT?value.slice(0,PREVIEW_LIMIT)+'\n\n…（畫面僅顯示前 '+PREVIEW_LIMIT.toLocaleString()+' 字元；完整內容仍保留，可複製或下載）':value};
 const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
 async function runWorkerConversion({format,outputFormat,header,file,text}){
-  const worker=new Worker('data_convert_worker.js?v=20261207-stream-1');
+  const worker=ToolWorkers.create('workers/data_convert_worker.js?v=20261207-stream-1');
   const jobId=`job-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const parts=[];let preview='',lastProgress=0;
   return new Promise((resolve,reject)=>{

@@ -203,7 +203,8 @@
         margin-top: 20px;
       }
 </style>
-  </head>
+  <script src="worker_manager.js"></script>
+</head>
   <body>
     <div class="wrap">
       <header>
@@ -1932,7 +1933,7 @@ ${imageSections}
       function pdfWorkerRequest(message, onProgress) {
         return new Promise((resolve, reject) => {
           let worker;
-          try { worker = new Worker('pdf_ops_worker.js'); }
+          try { worker = ToolWorkers.create('workers/pdf_ops_worker.js'); }
           catch (e) { reject(e); return; }
           let settled = false;
           const finish = (fn, value) => { if (settled) return; settled = true; worker.terminate(); fn(value); };

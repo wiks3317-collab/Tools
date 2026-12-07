@@ -66,7 +66,8 @@
         color: var(--pri);
       }
     </style>
-  </head>
+  <script src="worker_manager.js"></script>
+</head>
   <body>
     <div class="wrap">
       <header>
@@ -288,7 +289,7 @@
         return new Promise(async (resolve, reject) => {
           try {
             if (!officeWorker) {
-              officeWorker = new Worker('office_font_worker.js');
+              officeWorker = ToolWorkers.create('workers/office_font_worker.js');
               officeWorker.onmessage = e => {
                 const m = e.data || {};
                 if (m.type === 'progress') {
