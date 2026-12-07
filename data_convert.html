@@ -12,7 +12,7 @@
 </style></head>
 <body><div class="wrap">
 <header><div><a class="back" href="index.html">← 返回小工具集首頁</a><h1>資料格式轉換工具</h1><p class="tagline">CSV、Excel、JSON、XML、TSV、NDJSON 等常見資料格式互相轉換，並可產生 SQL INSERT。</p></div><div class="themes" id="themes">主題：</div></header>
-<div class="privacy">隱私：檔案解析、資料轉換及預覽均在瀏覽器本機執行，不會上傳檔案，也不使用外部轉換套件。XLSX 以瀏覽器內建解壓縮能力讀取。</div>
+<div class="privacy">隱私：檔案解析、資料轉換及預覽均在瀏覽器本機執行，不會上傳檔案，也不使用外部轉換套件。大型 CSV 逐列串流解析；大型 JSON 物件陣列採兩階段串流解析（先掃描欄位，再逐筆轉換），均由本機 Web Worker 背景處理；XLSX 以瀏覽器內建解壓縮能力讀取。</div>
 <section>
 <div class="field-row"><label>輸入格式<select id="inputFormat"><option value="auto">自動判斷</option><option value="csv">CSV</option><option value="tsv">TSV</option><option value="xlsx">Excel XLSX</option><option value="json">JSON</option><option value="ndjson">NDJSON</option><option value="xml">XML</option></select></label>
 <label>輸出格式<select id="outputFormat"><option value="json">JSON</option><option value="csv">CSV</option><option value="sql">SQL INSERT</option><option value="tsv">TSV</option><option value="xml">XML</option><option value="ndjson">NDJSON</option></select></label>
@@ -25,16 +25,46 @@
 </section>
 <div class="editors"><section class="editor"><div class="editor-head"><b>輸入資料</b><span class="stats" id="inputStats">0 字元</span></div><textarea id="source" spellcheck="false" placeholder="請貼上資料，或匯入檔案…"></textarea></section><section class="editor"><div class="editor-head"><b>轉換結果</b><span class="stats" id="outputStats">0 字元</span></div><textarea id="result" spellcheck="false" placeholder="轉換結果會顯示在這裡…"></textarea></section></div>
 <div id="status" role="status" aria-live="polite">請匯入或貼上資料，再按「開始轉換」。</div>
-<section><h2>支援格式與注意事項</h2><ul class="hint"><li><b>輸入：</b>CSV、TSV、TXT（以分隔文字處理）、Excel XLSX、JSON、NDJSON／JSONL、XML。</li><li><b>輸出：</b>JSON、CSV、SQL INSERT、TSV、XML、NDJSON。</li><li>XLSX 可選擇活頁簿中的工作表；讀取儲存格的文字、數字、布林值及公式快取結果。日期格式儲存格可能以 Excel 序號呈現。</li><li>舊版 Excel .xls（二進位格式）不在此純本機解析器支援範圍，請先另存為 .xlsx。</li><li>SQL 輸出會跳脫識別字及字串值；仍請依資料庫欄位型態與匯入權限檢查後再執行。</li><li>巢狀 JSON／XML 結構轉成表格時，巢狀欄位會以 JSON 字串存入儲存格。</li></ul></section>
+<section><h2>支援格式與注意事項</h2><ul class="hint"><li><b>輸入：</b>CSV、TSV、TXT（以分隔文字處理）、Excel XLSX、JSON、NDJSON／JSONL、XML。</li><li><b>輸出：</b>JSON、CSV、SQL INSERT、TSV、XML、NDJSON。</li><li>大型 CSV 以逐列串流方式解析；大型 JSON 頂層物件陣列採兩階段掃描欄位並逐筆轉換，降低完整資料載入記憶體造成的延遲。</li><li>XLSX 可選擇活頁簿中的工作表；讀取儲存格的文字、數字、布林值及公式快取結果。日期格式儲存格可能以 Excel 序號呈現。</li><li>舊版 Excel .xls（二進位格式）不在此純本機解析器支援範圍，請先另存為 .xlsx。</li><li>SQL 輸出會跳脫識別字及字串值；仍請依資料庫欄位型態與匯入權限檢查後再執行。</li><li>巢狀 JSON／XML 結構轉成表格時，巢狀欄位會以 JSON 字串存入儲存格。</li></ul></section>
 </div>
 <script>
 (()=>{
-'use strict';const $=id=>document.getElementById(id);let workbook=null,lastExt='json',parsedRows=null,rawInput=null,fullResult='',countQueued=false;
+'use strict';const $=id=>document.getElementById(id);let workbook=null,lastExt='json',parsedRows=null,rawInput=null,loadedFile=null,fullResult='',resultParts=null,resultBlob=null,resultLength=0,countQueued=false;
 const PREVIEW_LIMIT=160000;
 const status=(m,t='')=>{$('status').textContent=m;$('status').className=t};
-const count=()=>{if(countQueued)return;countQueued=true;requestAnimationFrame(()=>{countQueued=false;$('inputStats').textContent=(rawInput??$('source').value).length.toLocaleString()+' 字元';$('outputStats').textContent=fullResult.length.toLocaleString()+' 字元'+(fullResult.length>PREVIEW_LIMIT?'（預覽截斷）':'')})};
+const count=()=>{if(countQueued)return;countQueued=true;requestAnimationFrame(()=>{countQueued=false;$('inputStats').textContent=loadedFile?loadedFile.size.toLocaleString()+' bytes（背景串流處理）':(rawInput??$('source').value).length.toLocaleString()+' 字元';$('outputStats').textContent=resultLength.toLocaleString()+' 字元'+(resultLength>PREVIEW_LIMIT?'（預覽截斷）':'')})};
 const setPreview=(el,value)=>{el.value=value.length>PREVIEW_LIMIT?value.slice(0,PREVIEW_LIMIT)+'\n\n…（畫面僅顯示前 '+PREVIEW_LIMIT.toLocaleString()+' 字元；完整內容仍保留，可複製或下載）':value};
 const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
+async function runWorkerConversion({format,outputFormat,header,file,text}){
+  const worker=new Worker('data_convert_worker.js?v=20261207-stream-1');
+  const jobId=`job-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const parts=[];let preview='',lastProgress=0;
+  return new Promise((resolve,reject)=>{
+    const cleanup=()=>worker.terminate();
+    worker.onerror=event=>{cleanup();reject(new Error(event.message||'背景轉換程序發生錯誤。'))};
+    worker.onmessage=event=>{
+      const msg=event.data||{};
+      if(msg.jobId!==jobId)return;
+      if(msg.type==='progress'){
+        const now=Date.now();
+        if(now-lastProgress>250){lastProgress=now;const progress=msg.total?`${Math.min(100,Math.round(msg.current/msg.total*100))}%`:`${Number(msg.current||0).toLocaleString()} 筆`;status(`${msg.stage}中… ${progress}（背景處理，不會阻塞畫面）`)}
+      }else if(msg.type==='chunk'){
+        parts.push(msg.text);
+        if(preview.length<PREVIEW_LIMIT)preview+=msg.text.slice(0,PREVIEW_LIMIT-preview.length);
+      }else if(msg.type==='done'){
+        cleanup();
+        resultBlob=new Blob(parts,{type:'text/plain;charset=utf-8'});resultLength=Number.isFinite(msg.outputChars)?msg.outputChars:parts.reduce((n,x)=>n+x.length,0);parts.length=0;resultParts=null;fullResult='';
+        setPreview($('result'),preview+(resultLength>PREVIEW_LIMIT?'\n\n…（畫面僅顯示前 '+PREVIEW_LIMIT.toLocaleString()+' 字元；完整內容仍保留，可複製或下載）':''));
+        lastExt=outputFormat;count();
+        resolve({rows:msg.rows,totalRows:msg.totalRows,chars:resultLength});
+      }else if(msg.type==='error'){
+        cleanup();reject(new Error(msg.message||'轉換失敗。'));
+      }
+    };
+    const payload={type:'convert',jobId,format,outputFormat,hasHeader:header,delimiter:$('delimiter').value,tableName:$('tableName').value,sqlDialect:$('sqlDialect').value,sourceBlob:file||new Blob([String(text??'')])};
+    worker.postMessage(payload);
+  });
+}
 const detectDelimiter=s=>{const line=s.replace(/^\uFEFF/,'').split(/\r?\n/,1)[0],ds=[',',';','\t','|'];let best=',',max=0;for(const d of ds){let q=false,n=0;for(let i=0;i<line.length;i++){if(line[i]==='"'){if(q&&line[i+1]==='"')i++;else q=!q}else if(!q&&line[i]===d)n++}if(n>max){max=n;best=d}}return best};
 async function parseCSV(s,d){s=s.replace(/^\uFEFF/,'');const out=[];let row=[],v='',q=false,lastYield=0;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='"'&&s[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"'&&v==='')q=true;else if(c===d){row.push(v);v=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;row.push(v);out.push(row);row=[];v=''}else v+=c;if(i-lastYield>250000){lastYield=i;status(`正在解析 CSV… ${Math.round(i/s.length*100)}%`);await yieldUI()}}if(q)throw Error('CSV 格式錯誤：有未關閉的雙引號。');if(v.length||row.length||(s.length&&!/[\r\n]$/.test(s))){row.push(v);out.push(row)}while(out.length&&out[out.length-1].every(x=>x===''))out.pop();return out}
 const cell=v=>{let s=v==null?'':typeof v==='object'?JSON.stringify(v):String(v);return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
@@ -53,20 +83,26 @@ function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 function inferFormat(file){const n=file.name.toLowerCase();if(n.endsWith('.xlsx'))return'xlsx';if(n.endsWith('.json'))return'json';if(n.endsWith('.ndjson')||n.endsWith('.jsonl'))return'ndjson';if(n.endsWith('.xml'))return'xml';if(n.endsWith('.tsv'))return'tsv';if(n.endsWith('.csv')||n.endsWith('.txt'))return'csv';return $('inputFormat').value==='auto'?'csv':$('inputFormat').value}
 function dataToRows(data){if(Array.isArray(data)&&data.every(x=>Array.isArray(x)))return data;if(Array.isArray(data)&&data.every(x=>x&&typeof x==='object')){const keys=[...new Set(data.flatMap(Object.keys))];return[keys,...data.map(o=>keys.map(k=>o[k]??''))]}return recordsToMatrix(Array.isArray(data)?data:[data],true)}
 async function makeOutput(rows,format,header){const rec=matrixToRecords(rows,header);if(format==='json')return JSON.stringify(header?rec:rows,null,2);if(format==='xml')return jsonToXML(header?rec:rows);if(format==='sql')return sqlOut(rows,header);if(format==='ndjson'||format==='csv'||format==='tsv'){const source=format==='ndjson'?(header?rec:rows):rows,d=format==='csv'?',':'\t',parts=[];for(let i=0;i<source.length;i+=1500){const end=Math.min(i+1500,source.length);if(format==='ndjson')parts.push(source.slice(i,end).map(x=>JSON.stringify(x)).join('\n'));else parts.push(source.slice(i,end).map(r=>r.map(cell).join(d)).join('\r\n'));if(end<source.length){status(`正在產生結果… ${Math.round(end/source.length*100)}%`);await yieldUI()}}return parts.join(format==='ndjson'?'\n':'\r\n')}throw Error('不支援的輸出格式。')}
-async function loadFile(file){const fmt=inferFormat(file);$('inputFormat').value=fmt;$('fileName').textContent=`已選取：${file.name}（${file.size.toLocaleString()} bytes）`;workbook=null;rawInput=null;parsedRows=null;$('sheetRow').hidden=true;fullResult='';$('result').value='';status('正在讀取檔案…');await yieldUI();if(fmt==='xlsx'){const rows=await readXLSX(file);$('source').value='';parsedRows=rows;status(`已讀取 Excel：${workbook.length} 張工作表，預設載入「${workbook[0].name}」。請選擇工作表及輸出格式後轉換。`,'good')}else{rawInput=await file.text();setPreview($('source'),rawInput);status(`已載入 ${file.name}（${rawInput.length.toLocaleString()} 字元），請按「開始轉換」。`,'good')}count()}
+async function loadFile(file){const fmt=inferFormat(file);$('inputFormat').value=fmt;$('fileName').textContent=`已選取：${file.name}（${file.size.toLocaleString()} bytes）`;workbook=null;rawInput=null;loadedFile=null;parsedRows=null;$('sheetRow').hidden=true;fullResult='';resultParts=null;resultBlob=null;resultLength=0;$('result').value='';status('正在讀取檔案…');await yieldUI();if(fmt==='xlsx'){const rows=await readXLSX(file);$('source').value='';parsedRows=rows;status(`已讀取 Excel：${workbook.length} 張工作表，預設載入「${workbook[0].name}」。請選擇工作表及輸出格式後轉換。`,'good')}else if(['csv','tsv','json','ndjson'].includes(fmt)){loadedFile=file;const sample=await file.slice(0,PREVIEW_LIMIT).text();setPreview($('source'),sample+(file.size>PREVIEW_LIMIT?'\n\n…（大型檔案僅載入預覽；轉換時將由背景串流程序讀取完整檔案）':''));status(`已載入 ${file.name}；大型檔案採串流讀取及背景轉換，請按「開始轉換」。`,'good')}else{rawInput=await file.text();setPreview($('source'),rawInput);status(`已載入 ${file.name}（${rawInput.length.toLocaleString()} 字元），請按「開始轉換」。`,'good')}count()}
 $('chooseFile').addEventListener('click',()=>$('fileInput').click());$('fileInput').addEventListener('change',async e=>{const f=e.target.files[0];if(f)try{await loadFile(f)}catch(err){status(err.message,'error')}e.target.value=''});
 $('sheetSelect').addEventListener('change',()=>{if(workbook){parsedRows=workbook[Number($('sheetSelect').value)].rows;status(`已選擇工作表：${workbook[Number($('sheetSelect').value)].name}`)}});
 $('outputFormat').addEventListener('change',()=>{$('sqlOptions').hidden=$('outputFormat').value!=='sql'});
 $('inputFormat').addEventListener('change',()=>{$('delimiterRow').hidden=!['auto','csv','tsv'].includes($('inputFormat').value)});
-$('convertBtn').addEventListener('click',async()=>{try{const fmt=$('inputFormat').value==='auto'?'csv':$('inputFormat').value,outFmt=$('outputFormat').value,header=$('hasHeader').checked;let useHeader=header,rows=parsedRows;
+$('convertBtn').addEventListener('click',async()=>{const button=$('convertBtn');button.disabled=true;try{const fmt=$('inputFormat').value==='auto'?'csv':$('inputFormat').value,outFmt=$('outputFormat').value,header=$('hasHeader').checked;
+if(['csv','tsv','json','ndjson'].includes(fmt)){
+  status('準備串流轉換程序…');$('result').value='';fullResult='';resultParts=null;resultBlob=null;resultLength=0;count();
+  const workerResult=await runWorkerConversion({format:fmt,outputFormat:outFmt,header,file:loadedFile,text:loadedFile?undefined:$('source').value});
+  status(`轉換完成：${workerResult.rows.toLocaleString()} 列資料，輸出格式 ${outFmt.toUpperCase()}；結果共 ${workerResult.chars.toLocaleString()} 字元。${workerResult.chars>PREVIEW_LIMIT?'畫面僅顯示前段預覽，完整內容可複製或下載。':''}`,'good');return;
+}
+let useHeader=header,rows=parsedRows;
 if(fmt==='xlsx'){if(!rows){const f=$('fileInput').files[0];if(!f)throw Error('請先選擇 XLSX 檔案。');await loadFile(f);rows=parsedRows}rows=workbook[Number($('sheetSelect').value)||0].rows}
-else{const s=(rawInput??$('source').value).trim();if(!s)throw Error('請先輸入或匯入資料。');if(fmt==='json'){status('正在解析 JSON…');await yieldUI();const data=JSON.parse(s);useHeader=Array.isArray(data)&&data.length>0&&!Array.isArray(data[0]);rows=dataToRows(data)}else if(fmt==='ndjson'){status('正在解析 NDJSON…');await yieldUI();const data=s.split(/\r?\n/).filter(x=>x.trim()).map(x=>JSON.parse(x));useHeader=data.length>0&&!Array.isArray(data[0]);rows=dataToRows(data)}else if(fmt==='xml'){status('正在解析 XML…');await yieldUI();const data=xmlToData(s);useHeader=data.length>0&&!Array.isArray(data[0]);rows=dataToRows(data)}else{const d=fmt==='tsv'?'\t':$('delimiter').value==='auto'?detectDelimiter(s):$('delimiter').value==='tab'?'\t':$('delimiter').value;rows=await parseCSV(s,d)}}
-if(!rows||!rows.length)throw Error('找不到可轉換的資料列。');status('正在產生轉換結果…');await yieldUI();const result=await makeOutput(rows,outFmt,useHeader);fullResult=result;setPreview($('result'),result);lastExt=outFmt;count();status(`轉換完成：${rows.length.toLocaleString()} 列資料，輸出格式 ${outFmt.toUpperCase()}；結果共 ${result.length.toLocaleString()} 字元。${result.length>PREVIEW_LIMIT?'畫面僅顯示前段預覽，完整內容可複製或下載。':''}`,'good')
-}catch(e){status(e.message||'轉換失敗，請檢查資料格式。','error')}});
-$('source').addEventListener('input',()=>{rawInput=null;parsedRows=null;count()});$('result').addEventListener('input',()=>{fullResult=$('result').value;count()});
-$('copyBtn').addEventListener('click',async()=>{if(!fullResult&&!$('result').value)return status('目前沒有可複製的結果。','error');const copyText=fullResult||$('result').value;try{await navigator.clipboard.writeText(copyText);status('已複製轉換結果。','good')}catch(e){const temp=document.createElement('textarea');temp.value=copyText;temp.style.position='fixed';temp.style.opacity='0';document.body.appendChild(temp);temp.select();document.execCommand('copy');temp.remove();status('已複製轉換結果。','good')}});
-$('downloadBtn').addEventListener('click',()=>{if(!fullResult&&!$('result').value)return status('目前沒有可下載的結果。','error');const downloadText=fullResult||$('result').value;const mime={json:'application/json',csv:'text/csv',tsv:'text/tab-separated-values',sql:'text/plain',xml:'application/xml',ndjson:'application/x-ndjson'}[lastExt]||'text/plain';const blob=new Blob(['\ufeff',downloadText],{type:mime+';charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='converted.'+lastExt;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);status(`已建立 converted.${lastExt} 下載。`,'good')});
-$('clearBtn').addEventListener('click',()=>{$('source').value='';$('result').value='';rawInput=null;fullResult='';$('fileInput').value='';$('fileName').textContent='支援 CSV、TSV、TXT、JSON、NDJSON、XML、XLSX；也可直接貼上內容';workbook=null;parsedRows=null;$('sheetRow').hidden=true;count();status('已清除內容。')});
+else{const s=(rawInput??$('source').value).trim();if(!s)throw Error('請先輸入或匯入資料。');if(fmt==='xml'){status('正在解析 XML…');await yieldUI();const data=xmlToData(s);useHeader=data.length>0&&!Array.isArray(data[0]);rows=dataToRows(data)}else throw Error('目前此格式組合無法使用背景轉換。')}
+if(!rows||!rows.length)throw Error('找不到可轉換的資料列。');status('正在產生轉換結果…');await yieldUI();const result=await makeOutput(rows,outFmt,useHeader);fullResult=result;resultParts=null;resultBlob=null;resultLength=result.length;setPreview($('result'),result);lastExt=outFmt;count();status(`轉換完成：${rows.length.toLocaleString()} 列資料，輸出格式 ${outFmt.toUpperCase()}；結果共 ${result.length.toLocaleString()} 字元。${result.length>PREVIEW_LIMIT?'畫面僅顯示前段預覽，完整內容可複製或下載。':''}`,'good')
+}catch(e){status(e.message||'轉換失敗，請檢查資料格式。','error')}finally{button.disabled=false}});
+$('source').addEventListener('input',()=>{rawInput=null;loadedFile=null;parsedRows=null;count()});$('result').addEventListener('input',()=>{fullResult=$('result').value;resultParts=null;resultBlob=null;resultLength=fullResult.length;count()});
+$('copyBtn').addEventListener('click',async()=>{if(!resultBlob&&!fullResult&&!$('result').value)return status('目前沒有可複製的結果。','error');try{if(resultBlob&&navigator.clipboard.write&&typeof ClipboardItem!=='undefined'){await navigator.clipboard.write([new ClipboardItem({'text/plain':resultBlob})])}else{if(resultBlob&&resultLength>PREVIEW_LIMIT)return status('此瀏覽器不支援直接複製大型結果，請使用「下載結果」取得完整檔案。','error');const copyText=resultBlob?await resultBlob.text():(fullResult||$('result').value);await navigator.clipboard.writeText(copyText)}status('已複製完整轉換結果。','good')}catch(e){if(resultBlob&&resultLength>PREVIEW_LIMIT)return status('大型結果無法直接複製，請使用「下載結果」取得完整檔案。','error');try{const copyText=resultBlob?await resultBlob.text():(fullResult||$('result').value);const temp=document.createElement('textarea');temp.value=copyText;temp.style.position='fixed';temp.style.opacity='0';document.body.appendChild(temp);temp.select();document.execCommand('copy');temp.remove();status('已複製完整轉換結果。','good')}catch(err){status('複製失敗；請改用下載完整結果。','error')}}});
+$('downloadBtn').addEventListener('click',()=>{if(!resultBlob&&!fullResult&&!$('result').value)return status('目前沒有可下載的結果。','error');const mime={json:'application/json',csv:'text/csv',tsv:'text/tab-separated-values',sql:'text/plain',xml:'application/xml',ndjson:'application/x-ndjson'}[lastExt]||'text/plain';const blob=new Blob(['\ufeff',resultBlob||fullResult||$('result').value],{type:mime+';charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='converted.'+lastExt;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status(`已建立完整 converted.${lastExt} 下載。`,'good')});
+$('clearBtn').addEventListener('click',()=>{$('source').value='';$('result').value='';rawInput=null;loadedFile=null;fullResult='';resultParts=null;resultBlob=null;resultLength=0;$('fileInput').value='';$('fileName').textContent='支援 CSV、TSV、TXT、JSON、NDJSON、XML、XLSX；也可直接貼上內容';workbook=null;parsedRows=null;$('sheetRow').hidden=true;count();status('已清除內容。')});
 $('source').addEventListener('dragover',e=>e.preventDefault());$('source').addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)try{await loadFile(f)}catch(err){status(err.message,'error')}});
 $('sqlOptions').hidden=true;$('delimiterRow').hidden=false;count();
 })();
