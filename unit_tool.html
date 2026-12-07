@@ -170,6 +170,34 @@
       #mainTabs {
         margin-bottom: 14px;
       }
+      .base-results {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .base-result {
+        min-width: 0;
+        border: 1px solid var(--bd);
+        border-radius: 8px;
+        padding: 9px 10px;
+        background: var(--card);
+      }
+      .base-result small { display:block; color:var(--mut); margin-bottom:4px; }
+      .base-result output { display:block; font: 600 14px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap:anywhere; cursor:pointer; }
+      .logic-result {
+        display:grid;
+        grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+        gap:8px;
+        margin-top:10px;
+      }
+      .logic-result > div { border:1px solid var(--bd); border-radius:8px; padding:9px 10px; min-width:0; }
+      .logic-result small { display:block; color:var(--mut); margin-bottom:4px; }
+      .logic-result strong { display:block; overflow-wrap:anywhere; font:600 14px/1.5 ui-monospace,Menlo,Consolas,monospace; }
+      .truth-table { width:auto; min-width:260px; margin-top:8px; }
+      .truth-table th,.truth-table td { padding:5px 12px; border:1px solid var(--bd); text-align:center; }
+      .truth-table th { background:var(--gut); }
+      @media(max-width:560px) { .base-results,.logic-result { grid-template-columns:1fr; } }
       .clist {
         display: flex;
         flex-direction: column;
@@ -226,7 +254,7 @@
         <div>
           <a class="back" href="index.html">← 返回小工具集首頁</a>
           <h1>換算與計算工具箱</h1>
-          <p class="tagline">單位換算（含即時匯率）、日期與時間加減、時區與時間戳、營業稅／折扣／百分比、中文大寫金額與成本獲利試算。所有計算都在你的瀏覽器內完成。</p>
+          <p class="tagline">單位換算（含即時匯率）、日期與時間加減、時區與時間戳、營業稅／折扣／百分比、中文大寫金額、成本獲利、進制轉換與數位邏輯運算。所有計算都在你的瀏覽器內完成。</p>
         </div>
         <div class="themes" id="themes">主題：</div>
       </header>
@@ -237,6 +265,7 @@
         <button data-pane="zone" aria-selected="false">時區／時間戳／民國年</button>
         <button data-pane="money" aria-selected="false">金額／百分比</button>
         <button data-pane="cost" aria-selected="false">成本／獲利</button>
+        <button data-pane="digital" aria-selected="false">進制／數位邏輯</button>
       </div>
       <div class="pane on" id="pane-unit">
       <div class="tabs" id="tabs"></div>
@@ -456,6 +485,47 @@
             加班倍數僅供參考（平日前 2 小時 1.34、之後 1.67；休息日前 2 小時 1.34、第 3～8 小時 1.67、第 9 小時起 2.67），實際請依勞基法與公司規定。月薪換時薪可用月薪 ÷ 240。匯出的 Excel 內，小計與損益結果都是公式，改數字會自動重算；CSV 則只含目前的數值。資料只存在這個瀏覽器。
           </p>
           <datalist id="otList"><option value="1.34"></option><option value="1.67"></option><option value="2"></option><option value="2.67"></option></datalist>
+        </section>
+      </div>
+
+      <!-- ===== 進制轉換／數位邏輯 ===== -->
+      <div class="pane" id="pane-digital">
+        <section>
+          <b>進制轉換器</b>
+          <p class="tip">支援 2～36 進位，常用二進制、八進制、十進制及十六進制可直接查看。整數使用 BigInt 計算以避免大整數精度遺失；小數支援一般數值精度。</p>
+          <div class="g">
+            <div class="f"><label for="baseInput">輸入數值</label><input id="baseInput" type="text" value="255" spellcheck="false" autocomplete="off" placeholder="例如 255、11111111、0xFF" /></div>
+            <div class="f"><label for="baseFrom">原始進制</label><select id="baseFrom"><option value="auto">自動判斷前綴</option><option value="2">二進制（2）</option><option value="8">八進制（8）</option><option value="10" selected>十進制（10）</option><option value="16">十六進制（16）</option><option value="custom">自訂進制（2～36）</option></select></div>
+            <div class="f" id="baseCustomWrap" hidden><label for="baseCustom">自訂原始進制</label><input id="baseCustom" type="number" min="2" max="36" value="3" /></div>
+            <div class="f"><label for="baseDigits">小數位數</label><select id="baseDigits"><option value="4">4 位</option><option value="8" selected>8 位</option><option value="12">12 位</option><option value="16">16 位</option></select></div>
+          </div>
+          <div class="base-results" id="baseResults" aria-live="polite">
+            <div class="base-result"><small>二進制（BIN）</small><output>11111111</output></div>
+            <div class="base-result"><small>八進制（OCT）</small><output>377</output></div>
+            <div class="base-result"><small>十進制（DEC）</small><output>255</output></div>
+            <div class="base-result"><small>十六進制（HEX）</small><output>FF</output></div>
+          </div>
+          <div id="baseStatus" class="tip" role="status">點擊任一結果即可複製。</div>
+        </section>
+
+        <section>
+          <b>數位邏輯運算計算機</b>
+          <p class="tip">以指定位元寬度執行整數位元運算；結果會限制在所選位元數內，並同時顯示無號十進制、二進制及十六進制。</p>
+          <div class="g">
+            <div class="f"><label for="logicA">輸入 A（可用 0b／0x 前綴）</label><input id="logicA" type="text" value="12" spellcheck="false" /></div>
+            <div class="f"><label for="logicOp">運算</label><select id="logicOp"><option value="AND">AND（位元 AND）</option><option value="OR">OR（位元 OR）</option><option value="NOT">NOT（位元反相）</option><option value="XOR">XOR（互斥 OR）</option><option value="NAND">NAND（反 AND）</option><option value="NOR">NOR（反 OR）</option><option value="XNOR">XNOR（反 XOR）</option><option value="SHL">左移（SHL）</option><option value="SHR">右移（SHR）</option></select></div>
+            <div class="f"><label for="logicB">輸入 B／位移量</label><input id="logicB" type="text" value="10" spellcheck="false" /></div>
+            <div class="f"><label for="logicWidth">位元寬度</label><select id="logicWidth"><option value="8">8-bit</option><option value="16">16-bit</option><option value="32" selected>32-bit</option><option value="64">64-bit</option></select></div>
+            <div class="f"><label for="logicRadix">輸入 A／B 的進制</label><select id="logicRadix"><option value="auto" selected>自動判斷前綴／預設十進制</option><option value="2">二進制</option><option value="8">八進制</option><option value="10">十進制</option><option value="16">十六進制</option></select></div>
+          </div>
+          <div id="logicResults" class="logic-result" aria-live="polite"></div>
+          <div id="logicStatus" class="tip" role="status"></div>
+          <p class="tip">NOT、NAND、NOR、XNOR 會依位元寬度進行遮罩；右移採用邏輯右移（高位補 0）。負數輸入會以二補數方式映射到指定位元寬度。</p>
+        </section>
+
+        <section>
+          <b>基本數位邏輯真值表</b>
+          <div style="overflow-x:auto"><table class="truth-table"><thead><tr><th>A</th><th>B</th><th>AND</th><th>OR</th><th>XOR</th><th>NAND</th><th>NOR</th><th>XNOR</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td></tr><tr><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td></tr><tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td></tr></tbody></table></div>
         </section>
       </div>
     </div>
@@ -1382,6 +1452,137 @@
         } catch (e) {}
       })();
 
+    </script>
+    <script>
+      /* ===== 進制轉換／數位邏輯計算 ===== */
+      (() => {
+        const byId = id => document.getElementById(id);
+        const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        function detectRadix(raw, selected) {
+          let value = raw.trim(), radix = selected === 'auto' ? 10 : Number(selected);
+          if (!value) throw new Error('請輸入數值。');
+          const signless = value.replace(/^[+-]/, '');
+          const prefix = signless.match(/^0([bBoOxX])/);
+          if (prefix) {
+            const p = prefix[1].toLowerCase();
+            const prefRadix = p === 'b' ? 2 : p === 'o' ? 8 : 16;
+            if (selected !== 'auto' && radix !== prefRadix) throw new Error('數值前綴與所選原始進制不一致。');
+            radix = prefRadix;
+            value = value.replace(/^([+-]?)0[bBoOxX]/, '$1');
+          } else if (selected === 'auto') {
+            radix = 10;
+          }
+          if (!Number.isInteger(radix) || radix < 2 || radix > 36) throw new Error('進制必須介於 2～36。');
+          return { value, radix };
+        }
+        function parseRadix(raw, selected) {
+          const { value, radix } = detectRadix(raw, selected);
+          const sign = value.startsWith('-') ? -1 : 1;
+          const body = value.replace(/^[+-]/, '').replace(/_/g, '');
+          if (!body || (body.match(/\./g) || []).length > 1) throw new Error('數值格式不正確。');
+          const [whole, fraction = ''] = body.split('.');
+          const validPart = part => Array.from(part.toUpperCase()).every(ch => DIGITS.indexOf(ch) >= 0 && DIGITS.indexOf(ch) < radix);
+          if ((whole && !validPart(whole)) || (fraction && !validPart(fraction)) || (!whole && !fraction)) throw new Error('輸入含有不符合 ' + radix + ' 進制的字元。');
+          if (!fraction) {
+            let n = 0n;
+            for (const ch of whole.toUpperCase()) n = n * BigInt(radix) + BigInt(DIGITS.indexOf(ch));
+            return { kind: 'bigint', value: sign < 0 ? -n : n, radix };
+          }
+          let n = 0;
+          for (const ch of whole.toUpperCase()) n = n * radix + DIGITS.indexOf(ch);
+          let place = radix;
+          for (const ch of fraction.toUpperCase()) { n += DIGITS.indexOf(ch) / place; place *= radix; }
+          if (!Number.isFinite(n)) throw new Error('數值超出可處理範圍。');
+          return { kind: 'number', value: sign * n, radix };
+        }
+        function formatRadix(parsed, radix, digits) {
+          if (parsed.kind === 'bigint') {
+            const n = parsed.value;
+            return (n < 0n ? '-' : '') + (n < 0n ? -n : n).toString(radix).toUpperCase();
+          }
+          if (!Number.isFinite(parsed.value)) return '超出範圍';
+          const converted = parsed.value.toString(radix).toUpperCase();
+          if (!converted.includes('.')) return converted;
+          const [integerPart, fractionPart] = converted.split('.');
+          return integerPart + (fractionPart ? '.' + fractionPart.slice(0, digits).replace(/0+$/, '') : '');
+        }
+        function runBase() {
+          const status = byId('baseStatus'), box = byId('baseResults');
+          try {
+            const selected = byId('baseFrom').value === 'custom' ? byId('baseCustom').value : byId('baseFrom').value;
+            const parsed = parseRadix(byId('baseInput').value, selected);
+            const digits = Number(byId('baseDigits').value);
+            const labels = [[2, '二進制（BIN）'], [8, '八進制（OCT）'], [10, '十進制（DEC）'], [16, '十六進制（HEX）']];
+            box.innerHTML = labels.map(([r, label]) => '<div class="base-result"><small>' + label + '</small><output tabindex="0" data-base-copy="' + r + '">' + formatRadix(parsed, r, digits) + '</output></div>').join('');
+            status.textContent = '轉換完成。點擊任一結果即可複製；自訂進制範圍為 2～36。';
+            status.className = 'tip';
+          } catch (e) {
+            box.innerHTML = '';
+            status.textContent = e.message;
+            status.className = 'bad';
+          }
+        }
+        byId('baseFrom').addEventListener('change', () => { byId('baseCustomWrap').hidden = byId('baseFrom').value !== 'custom'; runBase(); });
+        ['baseInput', 'baseCustom', 'baseDigits'].forEach(id => byId(id).addEventListener('input', runBase));
+        byId('baseResults').addEventListener('click', async e => {
+          const out = e.target.closest('[data-base-copy]');
+          if (!out) return;
+          try { await navigator.clipboard.writeText(out.textContent); byId('baseStatus').textContent = '已複製 ' + out.textContent; }
+          catch (_) { byId('baseStatus').textContent = '無法使用剪貼簿，請手動選取結果。'; }
+        });
+        function parseLogicInt(raw, radixChoice) {
+          let s = raw.trim(), radix = radixChoice === 'auto' ? 10 : Number(radixChoice);
+          if (!s) throw new Error('請完整輸入 A、B。');
+          const m = s.match(/^([+-]?)0([bBoOxX])([0-9a-fA-F]+)$/);
+          if (m) { radix = m[2].toLowerCase() === 'b' ? 2 : m[2].toLowerCase() === 'o' ? 8 : 16; s = m[1] + m[3]; }
+          const sign = s.startsWith('-') ? -1n : 1n;
+          s = s.replace(/^[+-]/, '').replace(/_/g, '').toUpperCase();
+          if (!s || !Number.isInteger(radix) || radix < 2 || radix > 16) throw new Error('請輸入有效整數及進制。');
+          let n = 0n;
+          for (const ch of s) {
+            const d = DIGITS.indexOf(ch);
+            if (d < 0 || d >= radix) throw new Error('輸入數字不符合所選進制。');
+            n = n * BigInt(radix) + BigInt(d);
+          }
+          return sign * n;
+        }
+        function runLogic() {
+          const box = byId('logicResults'), status = byId('logicStatus');
+          try {
+            const width = Number(byId('logicWidth').value), op = byId('logicOp').value, radix = byId('logicRadix').value;
+            const a = parseLogicInt(byId('logicA').value, radix);
+            const b = op === 'NOT' ? 0n : parseLogicInt(byId('logicB').value, radix);
+            const bits = BigInt(width), mask = (1n << bits) - 1n;
+            const ua = a & mask, ub = b & mask;
+            let result;
+            switch (op) {
+              case 'AND': result = ua & ub; break;
+              case 'OR': result = ua | ub; break;
+              case 'NOT': result = (~ua) & mask; break;
+              case 'XOR': result = ua ^ ub; break;
+              case 'NAND': result = (~(ua & ub)) & mask; break;
+              case 'NOR': result = (~(ua | ub)) & mask; break;
+              case 'XNOR': result = (~(ua ^ ub)) & mask; break;
+              case 'SHL': if (b < 0n || b >= bits) throw new Error('位移量必須介於 0 到 ' + (width - 1) + '。'); result = (ua << b) & mask; break;
+              case 'SHR': if (b < 0n || b >= bits) throw new Error('位移量必須介於 0 到 ' + (width - 1) + '。'); result = ua >> b; break;
+              default: throw new Error('不支援的運算。');
+            }
+            const bin = result.toString(2).padStart(width, '0');
+            const hex = result.toString(16).toUpperCase().padStart(Math.ceil(width / 4), '0');
+            const signed = (result & (1n << (bits - 1n))) ? result - (1n << bits) : result;
+            box.innerHTML = '<div><small>無號十進制（Unsigned）</small><strong>' + result.toString(10) + '</strong></div><div><small>二進制（' + width + '-bit）</small><strong>' + bin + '</strong></div><div><small>十六進制（HEX）</small><strong>0x' + hex + '</strong></div><div><small>有號十進制（二補數）</small><strong>' + signed.toString(10) + '</strong></div>';
+            status.textContent = '運算完成：' + width + '-bit ' + op + '。結果已限制在 ' + width + ' 位元範圍。';
+            status.className = 'tip';
+          } catch (e) {
+            box.innerHTML = '';
+            status.textContent = e.message;
+            status.className = 'bad';
+          }
+        }
+        ['logicA', 'logicB', 'logicOp', 'logicWidth', 'logicRadix'].forEach(id => byId(id).addEventListener('input', runLogic));
+        runBase();
+        runLogic();
+      })();
     </script>
     <script>
       /* ===== 成本／營收／獲利率 ===== */
