@@ -524,6 +524,55 @@
         </section>
 
         <section>
+          <b>位元組／位元與容量換算</b>
+          <p class="tip">支援 bit、Byte、KB／MB／GB（十進位）及 KiB／MiB／GiB（二進位）；1 Byte = 8 bits。</p>
+          <div class="g">
+            <div class="f"><label for="sizeValue">輸入數值</label><input id="sizeValue" type="number" min="0" step="any" value="1" /></div>
+            <div class="f"><label for="sizeUnit">輸入單位</label><select id="sizeUnit"><option value="bit">bit（位元）</option><option value="B" selected>Byte（位元組）</option><option value="KB">KB</option><option value="MB">MB</option><option value="GB">GB</option><option value="TB">TB</option><option value="KiB">KiB</option><option value="MiB">MiB</option><option value="GiB">GiB</option><option value="TiB">TiB</option></select></div>
+          </div>
+          <div class="base-results" id="sizeResults" aria-live="polite"></div>
+        </section>
+
+        <section>
+          <b>二補數編碼／解碼</b>
+          <p class="tip">編碼：將有號整數轉為指定位元寬度的二補數；解碼：將無號位元模式還原為有號整數。會檢查數值是否超出範圍。</p>
+          <div class="g">
+            <div class="f"><label for="twosMode">操作模式</label><select id="twosMode"><option value="encode">有號整數 → 二補數編碼</option><option value="decode">無號整數 → 二補數解碼</option></select></div>
+            <div class="f"><label for="twosInput">輸入整數（十進位）</label><input id="twosInput" type="text" value="-12" inputmode="numeric" /></div>
+            <div class="f"><label for="twosWidth">位元寬度</label><select id="twosWidth"><option>8</option><option>16</option><option selected>32</option><option>64</option></select></div>
+          </div>
+          <div id="twosResults" class="logic-result" aria-live="polite"></div><div id="twosStatus" class="tip" role="status"></div>
+        </section>
+
+        <section>
+          <b>ASCII／Unicode 編碼轉換</b>
+          <p class="tip">輸入文字後可查看 ASCII（限 U+0000～U+007F）、Unicode code point、UTF-8 十六進位位元組及 UTF-8 長度；也可將 Unicode 碼位清單還原成文字。</p>
+          <div class="f"><label for="unicodeText">文字輸入</label><textarea id="unicodeText" rows="3" placeholder="輸入英文、中文或其他 Unicode 文字…">Hello 世界</textarea></div>
+          <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" id="unicodeEncode" class="pri">轉換編碼</button><button type="button" id="unicodeCopy">複製編碼結果</button></div>
+          <div class="g">
+            <div class="f"><label>ASCII（十進位）</label><textarea id="asciiOut" rows="2" readonly></textarea></div>
+            <div class="f"><label>Unicode（U+ 碼位）</label><textarea id="unicodeOut" rows="2" readonly></textarea></div>
+            <div class="f"><label>UTF-8（HEX bytes）</label><textarea id="utf8Out" rows="2" readonly></textarea></div>
+          </div>
+          <div class="tip" id="unicodeStatus" role="status"></div>
+          <div class="f" style="margin-top:12px"><label for="codepointInput">Unicode 碼位 → 文字（可輸入 U+4E2D U+6587 或 4E2D,6587）</label><textarea id="codepointInput" rows="2" placeholder="U+4E2D U+6587"></textarea></div>
+          <div class="row"><button type="button" id="codepointDecode">解碼成文字</button></div>
+          <div class="big-out" id="codepointResult" style="min-height:42px"></div>
+        </section>
+
+        <section>
+          <b>CRC32／Checksum 校驗計算</b>
+          <p class="tip">輸入文字時以 UTF-8 bytes 計算；選擇 HEX bytes 時，請以空格、逗號或換行分隔兩位十六進位數字。提供 CRC-32/ISO-HDLC、8／16-bit 加總及反碼校驗值。</p>
+          <div class="g">
+            <div class="f"><label for="checkInputMode">輸入格式</label><select id="checkInputMode"><option value="text">一般文字（UTF-8）</option><option value="hex">HEX bytes</option></select></div>
+          </div>
+          <div class="f"><label for="checkInput">待計算資料</label><textarea id="checkInput" rows="3" placeholder="輸入文字或 HEX bytes…">123456789</textarea></div>
+          <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" id="checkRun" class="pri">計算校驗值</button><button type="button" id="checkClear">清除</button></div>
+          <div class="base-results" id="checkResults" aria-live="polite"></div><div id="checkStatus" class="tip" role="status"></div>
+          <p class="tip">CRC32 採標準 CRC-32/ISO-HDLC（多項式 0x04C11DB7，反射輸入／輸出，初始值及最終 XOR 均為 0xFFFFFFFF）。Checksum 同時顯示加總值與一補數值；實際通訊協定仍須依其規格選用。</p>
+        </section>
+
+        <section>
           <b>基本數位邏輯真值表</b>
           <div style="overflow-x:auto"><table class="truth-table"><thead><tr><th>A</th><th>B</th><th>AND</th><th>OR</th><th>XOR</th><th>NAND</th><th>NOR</th><th>XNOR</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td></tr><tr><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td></tr><tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td></tr></tbody></table></div>
         </section>
@@ -2029,6 +2078,79 @@
       $('cxlsx').onclick = () => exportSheet('xlsx');
       $('ccsv').onclick = () => exportSheet('csv');
       renderRows();
+    </script>
+    <script>
+      /* ===== 位元／位元組、二補數、字元編碼與校驗 ===== */
+      (() => {
+        const el = id => document.getElementById(id);
+        const units = { bit:1/8, B:1, KB:1e3, MB:1e6, GB:1e9, TB:1e12, KiB:1024, MiB:1024**2, GiB:1024**3, TiB:1024**4 };
+        const fmt = n => Number(n).toLocaleString('zh-TW',{maximumFractionDigits:10});
+        function runSize(){
+          const n=Number(el('sizeValue').value), u=el('sizeUnit').value, box=el('sizeResults');
+          if(!Number.isFinite(n)||n<0){box.innerHTML='';return;}
+          const bytes=n*units[u];
+          const rows=[['bit（位元）',bytes*8],['Byte（位元組）',bytes],['KB（十進位）',bytes/1e3],['KiB（二進位）',bytes/1024],['MB（十進位）',bytes/1e6],['MiB（二進位）',bytes/1024**2],['GB（十進位）',bytes/1e9],['GiB（二進位）',bytes/1024**3]];
+          box.innerHTML=rows.map(([k,v])=>`<div class="base-result"><small>${k}</small><output>${fmt(v)}</output></div>`).join('');
+        }
+        function runTwos(){
+          const mode=el('twosMode').value, raw=el('twosInput').value.trim(), width=Number(el('twosWidth').value), bits=BigInt(width), mod=1n<<bits, min=-(1n<<(bits-1n)), max=(1n<<(bits-1n))-1n;
+          const box=el('twosResults'), status=el('twosStatus');
+          try{
+            if(!/^[+-]?\d+$/.test(raw)) throw Error('請輸入有效的十進位整數。');
+            const n=BigInt(raw); let pattern,signed;
+            if(mode==='encode'){if(n<min||n>max)throw Error(`超出 ${width}-bit 有號整數範圍（${min}～${max}）。`);signed=n;pattern=n<0?mod+n:n;}
+            else {if(n<0n||n>=mod)throw Error(`解碼輸入須介於 0～${mod-1n}。`);pattern=n;signed=(n&(1n<<(bits-1n)))?n-mod:n;}
+            const bin=pattern.toString(2).padStart(width,'0'), hex=pattern.toString(16).toUpperCase().padStart(width/4,'0');
+            box.innerHTML=[['有號十進位',signed.toString()],['無號十進位／位元模式',pattern.toString()],['二進制（'+width+'-bit）',bin],['十六進制','0x'+hex]].map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join('');
+            status.textContent='轉換完成。';status.className='tip';
+          }catch(e){box.innerHTML='';status.textContent=e.message;status.className='bad';}
+        }
+        function runUnicode(){
+          const text=el('unicodeText').value, cps=Array.from(text,c=>c.codePointAt(0)), ascii=cps.every(n=>n<=127);
+          el('asciiOut').value=ascii?cps.join(' '):'包含非 ASCII 字元；ASCII 僅支援 U+0000～U+007F。';
+          el('unicodeOut').value=cps.map(n=>'U+'+n.toString(16).toUpperCase().padStart(n<=0xFFFF?4:6,'0')).join(' ');
+          el('utf8Out').value=Array.from(new TextEncoder().encode(text),b=>b.toString(16).toUpperCase().padStart(2,'0')).join(' ');
+          el('unicodeStatus').textContent=`共 ${cps.length} 個 Unicode 碼位；UTF-8 長度 ${new TextEncoder().encode(text).length} bytes。`;
+        }
+        function decodeCodepoints(){
+          try{
+            const raw=el('codepointInput').value.trim(); if(!raw)throw Error('請輸入 Unicode 碼位。');
+            const tokens=raw.split(/[\s,;]+/).filter(Boolean), chars=tokens.map(t=>{const h=t.replace(/^U\+/i,'').replace(/^0x/i,'');if(!/^[0-9a-f]{1,6}$/i.test(h))throw Error('碼位格式錯誤：'+t);const n=parseInt(h,16);if(n>0x10FFFF||(n>=0xD800&&n<=0xDFFF))throw Error('不是有效的 Unicode scalar value：'+t);return String.fromCodePoint(n);}).join('');
+            el('codepointResult').textContent=chars;
+          }catch(e){el('codepointResult').textContent=e.message;}
+        }
+        function getBytes(){
+          if(el('checkInputMode').value==='text')return new TextEncoder().encode(el('checkInput').value);
+          const raw=el('checkInput').value.trim(); if(!raw)return new Uint8Array();
+          const tokens=raw.split(/[\s,;:-]+/).filter(Boolean);
+          if(tokens.some(t=>!/^[0-9a-f]{2}$/i.test(t)))throw Error('HEX bytes 格式錯誤，請以兩位十六進位數字分隔，例如 31 32 33。');
+          return Uint8Array.from(tokens,t=>parseInt(t,16));
+        }
+        function crc32(bytes){
+          let crc=0xFFFFFFFF;
+          for(const b of bytes){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xEDB88320:0);}
+          return (crc^0xFFFFFFFF)>>>0;
+        }
+        function runCheck(){
+          const box=el('checkResults'),status=el('checkStatus');
+          try{
+            const bytes=getBytes();let sum8=0,sum16=0;
+            for(const b of bytes){sum8=(sum8+b)&0xFF;sum16=(sum16+b)&0xFFFF;}
+            const crc=crc32(bytes), hex=n=>n.toString(16).toUpperCase().padStart(8,'0');
+            const vals=[['資料長度',bytes.length+' bytes'],['CRC32（ISO-HDLC）','0x'+hex(crc)],['Checksum 8-bit 加總','0x'+sum8.toString(16).toUpperCase().padStart(2,'0')],['Checksum 8-bit 一補數','0x'+((~sum8)&0xFF).toString(16).toUpperCase().padStart(2,'0')],['Checksum 16-bit 加總','0x'+sum16.toString(16).toUpperCase().padStart(4,'0')],['Checksum 16-bit 一補數','0x'+((~sum16)&0xFFFF).toString(16).toUpperCase().padStart(4,'0')]];
+            box.innerHTML=vals.map(([k,v])=>`<div class="base-result"><small>${k}</small><output>${v}</output></div>`).join('');
+            status.textContent=bytes.length?'計算完成。':'空資料：CRC32 為 0x00000000，Checksum 為 0。';status.className='tip';
+          }catch(e){box.innerHTML='';status.textContent=e.message;status.className='bad';}
+        }
+        ['sizeValue','sizeUnit'].forEach(id=>el(id).addEventListener('input',runSize));
+        ['twosMode','twosInput','twosWidth'].forEach(id=>el(id).addEventListener('input',runTwos));
+        el('unicodeEncode').addEventListener('click',runUnicode);el('unicodeText').addEventListener('input',runUnicode);
+        el('unicodeCopy').addEventListener('click',()=>{const v=['ASCII: '+el('asciiOut').value,'Unicode: '+el('unicodeOut').value,'UTF-8: '+el('utf8Out').value].join('\n');navigator.clipboard?.writeText(v).then(()=>toast('已複製編碼結果')).catch(()=>{el('unicodeStatus').textContent='瀏覽器不允許自動複製，請手動選取欄位。';});});
+        el('codepointDecode').addEventListener('click',decodeCodepoints);
+        el('checkRun').addEventListener('click',runCheck);el('checkInput').addEventListener('input',runCheck);el('checkInputMode').addEventListener('change',runCheck);
+        el('checkClear').addEventListener('click',()=>{el('checkInput').value='';runCheck();});
+        runSize();runTwos();runUnicode();runCheck();
+      })();
     </script>
   </body>
 </html>
