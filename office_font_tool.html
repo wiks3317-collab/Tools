@@ -283,30 +283,38 @@
         if (ext === 'pptx' && RX.pptx.test(p)) return dml;
       }
 
-      async function run(f, o) {
-        const ext = extOf(f);
-        if (!EXT.includes(ext)) throw new Error('不支援的格式');
-        let z;
-        try {
-          z = await JSZip.loadAsync(await f.arrayBuffer());
-        } catch (e) {
-          throw new Error('無法開啟（可能已加密或不是有效的 Office 檔）');
-        }
-        let cnt = 0;
-        for (const p of Object.keys(z.files)) {
-          const h = pick(ext, p);
-          if (!h || z.files[p].dir) continue;
-          const doc = new DOMParser().parseFromString(await z.file(p).async('string'), 'application/xml');
-          if (doc.getElementsByTagName('parsererror').length) continue;
-          h(doc, o);
-          cnt++;
-          const xml = new XMLSerializer().serializeToString(doc);
-          z.file(p, /^<\?xml/.test(xml) ? xml : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + xml);
-        }
-        if (!cnt) throw new Error('找不到可處理的內容');
-        const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-        return { blob, name: f.name.replace(/\.[^.]+$/, '') + '_改字型.' + ext };
+      let officeWorker = null, officeSeq = 0;
+      function run(f, o) {
+        return new Promise(async (resolve, reject) => {
+          try {
+            if (!officeWorker) {
+              officeWorker = new Worker('office_font_worker.js');
+              officeWorker.onmessage = e => {
+                const m = e.data || {};
+                if (m.type === 'progress') {
+                  $('progressText').textContent = m.message || '背景處理中…';
+                  return;
+                }
+                const pending = officePending.get(m.id);
+                if (!pending) return;
+                officePending.delete(m.id);
+                if (m.type === 'done') pending.resolve({ blob: new Blob([m.buffer], { type: 'application/octet-stream' }), name: m.name });
+                else pending.reject(new Error(m.message || 'Office 背景處理失敗'));
+              };
+              officeWorker.onerror = e => {
+                const err = new Error(e.message || 'Office Worker 載入失敗');
+                for (const v of officePending.values()) v.reject(err);
+                officePending.clear(); officeWorker.terminate(); officeWorker = null;
+              };
+            }
+            const id = ++officeSeq;
+            officePending.set(id, { resolve, reject });
+            const buffer = await f.arrayBuffer();
+            officeWorker.postMessage({ id, name: f.name, ext: extOf(f), buffer, options: o }, [buffer]);
+          } catch (e) { reject(e); }
+        });
       }
+      const officePending = new Map();
 
       // ---- 檔案清單 ----
       function renderFiles() {

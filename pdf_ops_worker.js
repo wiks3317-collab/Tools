@@ -57,6 +57,39 @@ self.onmessage = async event => {
       const doc = await loadFile(m.file);
       const buffer = copyBuffer(await doc.save({ useObjectStreams: true }));
       self.postMessage({ type: 'done', buffer }, [buffer]);
+    } else if (m.mode === 'watermark') {
+      const doc = await loadFile(m.file), pages = doc.getPages(), N = pages.length;
+      if (N > 200) throw new Error('目前最多處理 200 頁，請先拆分 PDF');
+      const wm = m.watermark ? await doc.embedPng(m.watermark) : null;
+      const pnImages = [];
+      for (const b of (m.pageNumbers || [])) pnImages.push(await doc.embedPng(b));
+      const op = Math.max(0, Math.min(1, Number(m.opacity) || 0.25));
+      const ang = Number(m.angle) || 0, th = ang * Math.PI / 180;
+      for (let k = 0; k < N; k++) {
+        const q = pages[k], { width: W, height: H } = q.getSize();
+        if (wm) {
+          const w = m.watermarkSize.w, h = m.watermarkSize.h;
+          const put = (cx, cy) => q.drawImage(wm, {
+            x: cx - ((w / 2) * Math.cos(th) - (h / 2) * Math.sin(th)),
+            y: cy - ((w / 2) * Math.sin(th) + (h / 2) * Math.cos(th)),
+            width: w, height: h, opacity: op, rotate: PDFLib.degrees(ang)
+          });
+          if (m.layoutMode === 'one') put(W / 2, H / 2);
+          else {
+            const sx = Math.max(w, h) * 1.5, sy = sx * 0.8;
+            for (let y = sy / 2, r = 0; y < H + sy / 2; y += sy, r++)
+              for (let x = r % 2 ? 0 : sx / 2; x < W + sx; x += sx) put(x, y);
+          }
+        }
+        if (pnImages[k]) {
+          const t = m.pageNumberSizes[k], img = pnImages[k], pos = m.position, mg = 24;
+          q.drawImage(img, { x: pos[1] === 'l' ? mg : pos[1] === 'r' ? W - mg - t.w : (W - t.w) / 2,
+            y: pos[0] === 'b' ? mg : H - mg - t.h, width: t.w, height: t.h });
+        }
+        if ((k + 1) % 5 === 0 || k + 1 === N) self.postMessage({ type: 'progress', message: `背景套用浮水印／頁碼 ${k + 1}/${N} 頁…` });
+      }
+      const buffer = copyBuffer(await doc.save());
+      self.postMessage({ type: 'done', buffer }, [buffer]);
     } else if (m.mode === 'pages') {
       const src = await loadFile(m.file);
       const out = await PDFLib.PDFDocument.create();

@@ -825,15 +825,21 @@
             if (cfg.eng === 'prettier') out = await prettierFormat(text, l);
             else if (cfg.eng === 'sql') out = await sqlFormat(text);
             else if (cfg.eng === 'ruff') {
-              const mod = await ensureRuff();
               const d = await diagnose(l, text);
               if (d.errors.length) return abortWithDiag(d, text, l);
-              out = ruffWorkspace(mod).format(text);
+              const options = { lineLength: Number($('width').value), indentWidth: tabW4(), useTabs: tabsOn(), singleQuote: $('single').checked };
+              if (text.length >= 8000 && typeof Worker !== 'undefined') {
+                try { out = await requestFormatWorker({ engine: 'ruff', text, options }); }
+                catch (workerError) { console.warn('Ruff Worker 失敗，改用主執行緒備援：', workerError); const mod = await ensureRuff(); out = ruffWorkspace(mod).format(text); }
+              } else { const mod = await ensureRuff(); out = ruffWorkspace(mod).format(text); }
             } else {
               const d = await diagnose(l, text);
               if (d.errors.length && !$('force').checked) return abortWithDiag(d, text, l);
-              const clang = await ensureClang();
-              out = clang.format(text, cfg.file, clangStyle());
+              const style = clangStyle();
+              if (text.length >= 8000 && typeof Worker !== 'undefined') {
+                try { out = await requestFormatWorker({ engine: 'clang', text, file: cfg.file, style }); }
+                catch (workerError) { console.warn('clang-format Worker 失敗，改用主執行緒備援：', workerError); const clang = await ensureClang(); out = clang.format(text, cfg.file, style); }
+              } else { const clang = await ensureClang(); out = clang.format(text, cfg.file, style); }
             }
             result.value = out;
             updateCounts();

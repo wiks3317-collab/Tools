@@ -596,14 +596,27 @@
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script>
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     </script>
     <script>
+      // Optional heavy libraries are fetched only when their feature is used.
+      const optionalScripts = new Map();
+      function loadOptionalScript(src, globalName) {
+        if (window[globalName]) return Promise.resolve(window[globalName]);
+        if (!optionalScripts.has(src)) optionalScripts.set(src, new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = src; script.async = true;
+          script.onload = () => window[globalName] ? resolve(window[globalName]) : reject(new Error(globalName + ' 載入後未初始化'));
+          script.onerror = () => { optionalScripts.delete(src); reject(new Error('無法載入 ' + globalName + '，請確認網路連線')); };
+          document.head.appendChild(script);
+        }));
+        return optionalScripts.get(src);
+      }
+      const TESSERACT_URL = 'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js';
+      const JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
       const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'bmp', 'gif', 'webp', 'tif', 'tiff'];
       let pendingFiles = []; // {name, blob}
       const MAX_ZIP_IMAGES = 250;
@@ -1286,6 +1299,7 @@ ${imageSections}
 
           let pool = [];
           try {
+            await loadOptionalScript(TESSERACT_URL, 'Tesseract');
             const params = { tessedit_pageseg_mode: psm };
             if (whitelist) params.tessedit_char_whitelist = whitelist;
             // 平行建立所有引擎（舊版逐一等待，N 個引擎要排隊初始化 N 次）
@@ -1680,6 +1694,14 @@ ${imageSections}
         dl(new Blob([bytes], PDFT), stem(pgSrc) + '_edited.pdf');
         $('pgMsg').textContent = `完成（輸出 ${keep.length} 頁）`;
       });
+      async function getPdfPageCount(file) {
+        if (window.pdfjsLib) {
+          const task = pdfjsLib.getDocument({ data: await file.arrayBuffer() });
+          try { const doc = await task.promise; const n = doc.numPages; await doc.destroy(); return n; }
+          catch (e) { try { await task.destroy(); } catch (_) {} throw e; }
+        }
+        return (await PDFLib.PDFDocument.load(await file.arrayBuffer())).getPageCount();
+      }
       // 浮水印與頁碼（文字先畫成透明 PNG 再嵌入，所以支援中文）
       let mk;
       pick('mkIn', 'mkInfo', 'mkGo', f => (mk = f));
@@ -1703,59 +1725,28 @@ ${imageSections}
         return { bytes: await (await toBlob(c, 'image/png')).arrayBuffer(), w: w / S, h: h / S };
       }
       $('mkGo').onclick = busy($('mkGo'), $('mkMsg'), async () => {
-        const wm = $('mkText').value.trim(),
-          pn = $('mkPn').checked;
+        const wm = $('mkText').value.trim(), pn = $('mkPn').checked;
         if (!wm && !pn) throw Error('請輸入浮水印文字，或勾選加入頁碼');
-        const doc = await PDFLib.PDFDocument.load(await mk.arrayBuffer()),
-          pages = doc.getPages(),
-          N = pages.length,
-          st = +$('mkStart').value || 0;
-        let wi = null;
+        const N = await getPdfPageCount(mk);
+        if (N > MAX_PDF_PAGES) throw Error(`目前最多處理 ${MAX_PDF_PAGES} 頁，請先拆分 PDF`);
+        const st = +$('mkStart').value || 0, transfer = [], pageNumbers = [], pageNumberSizes = [];
+        let watermark = null, watermarkSize = null;
         if (wm) {
           const t = await textPng(wm, +$('mkSize').value || 64, $('mkColor').value, true);
-          wi = { img: await doc.embedPng(t.bytes), w: t.w, h: t.h };
+          watermark = t.bytes; watermarkSize = { w: t.w, h: t.h }; transfer.push(watermark);
         }
-        const op = (+$('mkOp').value || 25) / 100,
-          ang = +$('mkAng').value || 0,
-          th = (ang * Math.PI) / 180;
-        for (let k = 0; k < N; k++) {
-          $('mkMsg').textContent = `處理中 ${k + 1}/${N}...`;
-          const q = pages[k],
-            { width: W, height: H } = q.getSize();
-          if (wi) {
-            const put = (cx, cy) =>
-              q.drawImage(wi.img, {
-                x: cx - ((wi.w / 2) * Math.cos(th) - (wi.h / 2) * Math.sin(th)),
-                y: cy - ((wi.w / 2) * Math.sin(th) + (wi.h / 2) * Math.cos(th)),
-                width: wi.w,
-                height: wi.h,
-                opacity: op,
-                rotate: PDFLib.degrees(ang),
-              });
-            if ($('mkMode').value === 'one') put(W / 2, H / 2);
-            else {
-              const sx = Math.max(wi.w, wi.h) * 1.5,
-                sy = sx * 0.8;
-              for (let y = sy / 2, r = 0; y < H + sy / 2; y += sy, r++) for (let x = r % 2 ? 0 : sx / 2; x < W + sx; x += sx) put(x, y);
-            }
-          }
-          if (pn) {
-            const label = $('mkFmt')
-                .value.replace('{n}', st + k)
-                .replace('{total}', st + N - 1),
-              t = await textPng(label, +$('mkPs').value || 11, '#333333', false),
-              img = await doc.embedPng(t.bytes),
-              pos = $('mkPos').value,
-              mg = 24;
-            q.drawImage(img, {
-              x: pos[1] === 'l' ? mg : pos[1] === 'r' ? W - mg - t.w : (W - t.w) / 2,
-              y: pos[0] === 'b' ? mg : H - mg - t.h,
-              width: t.w,
-              height: t.h,
-            });
+        if (pn) {
+          for (let k = 0; k < N; k++) {
+            const label = $('mkFmt').value.replace('{n}', st + k).replace('{total}', st + N - 1);
+            const t = await textPng(label, +$('mkPs').value || 11, '#333333', false);
+            pageNumbers.push(t.bytes); pageNumberSizes.push({ w: t.w, h: t.h }); transfer.push(t.bytes);
           }
         }
-        dl(new Blob([await doc.save()], PDFT), stem(mk) + '_marked.pdf');
+        const payload = { mode: 'watermark', file: mk, watermark, watermarkSize, pageNumbers, pageNumberSizes,
+          opacity: (+$('mkOp').value || 25) / 100, angle: +$('mkAng').value || 0,
+          layoutMode: $('mkMode').value, position: $('mkPos').value };
+        const result = await pdfWorkerRequest(payload, msg => { $('mkMsg').textContent = msg; });
+        dl(new Blob([result.buffer], PDFT), stem(mk) + '_marked.pdf');
         $('mkMsg').textContent = '完成';
       });
       // 圖片轉 PDF
@@ -2128,7 +2119,7 @@ ${imageSections}
         setStatus('讀取檔案中…');
         try {
           if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-            if (!window.pdfjsLib || !window.jspdf) throw Error('PDF 元件載入失敗，請確認網路連線後重新整理');
+            if (!window.pdfjsLib) throw Error('PDF.js 元件載入失敗，請確認網路連線後重新整理');
             kind = 'pdf';
             pdfDoc = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
             pageCount = pdfDoc.numPages;
@@ -2285,6 +2276,7 @@ ${imageSections}
             downloadBlob(b, sourceFile.name.replace(/\.[^.]+$/, '') + '_redacted.' + (type === 'image/jpeg' ? 'jpg' : 'png'));
             setStatus('已匯出圖片。請重新開啟檔案檢查遮蔽結果。');
           } else {
+            await loadOptionalScript(JSPDF_URL, 'jspdf');
             let doc = null;
             for (let n = 1; n <= pageCount; n++) {
               setStatus(`正在匯出第 ${n}/${pageCount} 頁…`);

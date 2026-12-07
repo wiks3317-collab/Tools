@@ -455,10 +455,21 @@
       </div>
       <p class="note">所有比對皆在瀏覽器本機執行；Word（.docx）解析使用 mammoth，Excel 解析與報告輸出使用 SheetJS。</p>
     </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script>
       (function () {
+      const optionalScripts = new Map();
+      function loadOptionalScript(src, globalName) {
+        if (window[globalName]) return Promise.resolve(window[globalName]);
+        if (!optionalScripts.has(src)) optionalScripts.set(src, new Promise((resolve, reject) => {
+          const script = document.createElement('script'); script.src = src; script.async = true;
+          script.onload = () => window[globalName] ? resolve(window[globalName]) : reject(new Error(globalName + ' 載入後未初始化'));
+          script.onerror = () => { optionalScripts.delete(src); reject(new Error('無法載入 ' + globalName + '，請確認網路連線')); };
+          document.head.appendChild(script);
+        }));
+        return optionalScripts.get(src);
+      }
+      const MAMMOTH_URL = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
+      const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
       const $ = id => document.getElementById(id);
       const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
       const EXT = 'txt,md,js,c,docx,h,cpp,py,java,ts,html,css,json,xml,yml,yaml,csv,sh,sql,log,ini,php,go,rs,rb,kt,swift,cs'.split(',');
@@ -505,7 +516,7 @@
         const ext = file.name.split('.').pop().toLowerCase();
         if (ext === 'doc') throw new Error('不支援舊版 .doc，請先另存為 .docx');
         if (ext === 'docx') {
-          if (!window.mammoth) throw new Error('Word 解析套件載入失敗，請確認網路連線');
+          await loadOptionalScript(MAMMOTH_URL, 'mammoth');
           return (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
         }
         return await file.text();
@@ -940,6 +951,7 @@
           try {
             let sheets = {}, fileName = payload.file ? payload.file.name : (payload.name || '貼上內容');
             if (payload.file && /\.(xlsx|xlsm|xls|xlsb|ods)$/i.test(payload.file.name)) {
+              await loadOptionalScript(XLSX_URL, 'XLSX');
               const wb = XLSX.read(await payload.file.arrayBuffer(), { type: 'array' });
               wb.SheetNames.forEach(n => sheets[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false }).map(r => r.map(v => String(v))));
             } else {
@@ -1157,7 +1169,9 @@
           '</tbody>';
         $('msg').textContent = rs.length > CAP ? `畫面只顯示前 ${CAP} 列（共 ${rs.length} 列），完整內容請下載差異報告` : '';
       }
-      $('xl').onclick = () => {
+      $('xl').onclick = async () => {
+        try {
+        await loadOptionalScript(XLSX_URL, 'XLSX');
         const { res, cols, st, keys, onlyA, onlyB } = LAST,
           wb = XLSX.utils.book_new(),
           add = (n, a) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), n);
@@ -1182,6 +1196,7 @@
         add('新增列', [['B 列號', ...cols], ...res.filter(r => r.s === 'add').map(r => [r.rb, ...cols.map(c => r.b[c] ?? '')])]);
         add('刪除列', [['A 列號', ...cols], ...res.filter(r => r.s === 'del').map(r => [r.ra, ...cols.map(c => r.a[c] ?? '')])]);
         XLSX.writeFile(wb, 'compare_result.xlsx');
+        } catch (e) { $('msg').textContent = 'Excel 報告產生失敗：' + (e.message || e); }
       };
           })();
     </script>

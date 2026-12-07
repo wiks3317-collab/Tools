@@ -37,6 +37,9 @@ async function encodeFile(file, id, chunkSize) {
   self.postMessage({ type: 'done', id, encodedLength });
 }
 async function decodeBlob(blob, id) {
+  const MAX_DECODE_BYTES = 512 * 1024 * 1024;
+  // A Base64 byte expands to at most 3/4 decoded bytes; reject oversized inputs before allocating blocks.
+  if (blob.size > Math.ceil(MAX_DECODE_BYTES * 4 / 3) + 4096) throw new Error('Base64 輸入預估解碼後超過 512 MB，為避免瀏覽器記憶體耗盡已停止。');
   const blocks = [];
   let total = 0, carry = '', header = '', bodyStarted = false, read = 0;
   const step = 4 * 131072;
@@ -107,7 +110,7 @@ async function decodeBlob(blob, id) {
     consume(await blob.text(), true);
   }
   if (!bodyStarted && header.trim()) consume('', true);
-  if (total > 0x7fffffff) throw new Error('解碼結果超過瀏覽器單一緩衝區可處理上限');
+  if (total > MAX_DECODE_BYTES) throw new Error('解碼結果超過 512 MB 安全上限，為避免瀏覽器記憶體耗盡已停止。');
   const output = new Blob(blocks, { type: 'application/octet-stream' });
   self.postMessage({ type: 'decoded', id, blob: output });
 }
