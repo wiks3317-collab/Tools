@@ -974,11 +974,6 @@ const $ = id => document.getElementById(id);
         })
       );
       $('pane-edit').addEventListener('drop', e => load(e.dataTransfer.files[0]));
-      document.addEventListener('paste', e => {
-        if (!$('pane-edit').classList.contains('on')) return;
-        const f = [...e.clipboardData.files][0];
-        if (f) load(f);
-      });
 
       /* ---------- 繪製 ---------- */
       const filt = () =>

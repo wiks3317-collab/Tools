@@ -1095,3 +1095,51 @@ body.embedded > .wrap > header,
 body.embedded > .wrap > .privacy {
   display: none !important;
 }
+
+/* 貼上檔案：提示、提示訊息與閃動回饋（common.js） */
+.paste-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--mut);
+}
+.paste-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  max-width: min(92vw, 520px);
+  padding: 10px 14px;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--pri);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  z-index: 9999;
+}
+.paste-toast[hidden] {
+  display: none;
+}
+.paste-toast.warn {
+  border-left-color: #c9822b;
+}
+.paste-toast .pt-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.paste-flash {
+  animation: paste-flash 0.9s ease;
+}
+@keyframes paste-flash {
+  0% {
+    box-shadow: 0 0 0 3px var(--pri);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}

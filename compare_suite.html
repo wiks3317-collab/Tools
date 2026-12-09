@@ -409,7 +409,7 @@
         <section>
           <h2>A　舊檔</h2>
           <div class="drop-zone" id="dzA">
-            拖曳或點擊選擇 Excel／CSV<input type="file" id="tfA" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,.txt" />
+            拖曳或點擊選擇 Excel／CSV<input type="file" id="tfA" data-paste-label="表格 A" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,.txt" />
           </div>
           <div class="opt">
             <select id="shA" style="display: none"></select
@@ -420,7 +420,7 @@
         <section>
           <h2>B　新檔</h2>
           <div class="drop-zone" id="dzB">
-            拖曳或點擊選擇 Excel／CSV<input type="file" id="tfB" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,.txt" />
+            拖曳或點擊選擇 Excel／CSV<input type="file" id="tfB" data-paste-label="表格 B" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,.txt" />
           </div>
           <div class="opt">
             <select id="shB" style="display: none"></select
@@ -481,7 +481,7 @@
         .map(k => {
           const w = k === 'A' ? '舊' : '新';
           return `<div class="box"><div class="hd"><b>${k}（${w}檔案）</b><span style="flex:1"></span>
-    <label class="btn">上傳檔案<input type="file" id="f${k}"></label>
+    <label class="btn">上傳檔案<input type="file" id="f${k}" data-paste-label="檔案 ${k}"></label>
     <label class="btn">選擇資料夾<input type="file" id="d${k}" webkitdirectory multiple></label></div>
     <input class="pth" id="path${k}" placeholder="檔案路徑（上傳後自動帶入，可手動修改）">
     <select id="sel${k}" hidden></select>

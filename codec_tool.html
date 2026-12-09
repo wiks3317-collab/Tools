@@ -234,7 +234,7 @@
           <div class="prev" id="tprev"></div>
           <div class="row">
             <button id="tcopy">複製輸出</button
-            ><label class="btn">載入文字檔<input type="file" id="tfile" accept=".txt,.b64,.base64,text/plain" /></label
+            ><label class="btn">載入文字檔<input type="file" id="tfile" data-paste-label="載入文字檔" accept=".txt,.b64,.base64,text/plain" /></label
             ><button id="tclr">清除</button><span class="err" id="terr"></span>
           </div>
           <p class="tip" id="thint"></p>
@@ -244,7 +244,7 @@
       <div class="panel" id="pf">
         <section>
           <label class="drop" id="fdrop"
-            ><input type="file" id="ffile" />點擊或拖曳任何檔案到這裡（圖片、PDF、音訊、影片、執行檔、壓縮檔…）</label
+            ><input type="file" id="ffile" data-paste-label="檔案 → Base64" />點擊或拖曳任何檔案到這裡（圖片、PDF、音訊、影片、執行檔、壓縮檔…）</label
           >
           <div class="info" id="finfo" style="display: none"></div>
           <div class="row" id="fopt" style="display: none">
@@ -266,7 +266,7 @@
       <div class="panel" id="ph">
         <section>
           <label class="drop" id="hdrop"
-            ><input type="file" id="hfile" multiple />點擊或拖曳一個或多個檔案到這裡，計算 MD5、SHA-1、SHA-256、SHA-384、SHA-512、CRC32、Adler-32</label
+            ><input type="file" id="hfile" data-paste-label="檔案雜湊" multiple />點擊或拖曳一個或多個檔案到這裡，計算 MD5、SHA-1、SHA-256、SHA-384、SHA-512、CRC32、Adler-32</label
           >
           <span class="lbl">比對官方提供的雜湊值（選填）：貼上下載頁面的 MD5／SHA 值或整份 checksum 清單，會自動標示是否相符</span>
           <textarea id="hcmp" spellcheck="false" style="min-height: 70px" placeholder="例如：d41d8cd98f00b204e9800998ecf8427e  filename.zip"></textarea>
@@ -285,7 +285,7 @@
       <div class="panel" id="pi">
         <section>
           <label class="drop" id="idrop"
-            ><input type="file" id="ifile" />點擊或拖曳檔案到這裡，檢查真實檔案類型、文字編碼（UTF-8／Big5／GBK…）、換行格式與檔頭</label
+            ><input type="file" id="ifile" data-paste-label="檔案檢查" />點擊或拖曳檔案到這裡，檢查真實檔案類型、文字編碼（UTF-8／Big5／GBK…）、換行格式與檔頭</label
           >
           <div id="ires" hidden>
             <div class="kv"><table id="ikv"></table></div>

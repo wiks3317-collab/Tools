@@ -1882,7 +1882,7 @@ ${imageSections}
         sec.classList.add('dz');
         const h = document.createElement('p');
         h.className = 'dzh';
-        h.textContent = multi ? `也可以直接把多個${word}拖曳到這個區塊。` : `也可以直接把 ${word} 拖曳到這個區塊。`;
+        h.textContent = multi ? `也可以直接把多個${word}拖曳到這個區塊，或按 Ctrl／⌘+V 貼上。` : `也可以直接把 ${word} 拖曳到這個區塊，或按 Ctrl／⌘+V 貼上。`;
         sec.insertBefore(h, sec.querySelector('.row,.lst,.opt,.pgrid,input[type=text]') || null);
         let depth = 0;
         sec.addEventListener('dragenter', e => {
