@@ -203,7 +203,6 @@
         margin-top: 20px;
       }
 </style>
-  <script src="worker_manager.js"></script>
 </head>
   <body>
     <div class="wrap">
@@ -604,17 +603,8 @@
     </script>
     <script>
       // Optional heavy libraries are fetched only when their feature is used.
-      const optionalScripts = new Map();
       function loadOptionalScript(src, globalName) {
-        if (window[globalName]) return Promise.resolve(window[globalName]);
-        if (!optionalScripts.has(src)) optionalScripts.set(src, new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = src; script.async = true;
-          script.onload = () => window[globalName] ? resolve(window[globalName]) : reject(new Error(globalName + ' 載入後未初始化'));
-          script.onerror = () => { optionalScripts.delete(src); reject(new Error('無法載入 ' + globalName + '，請確認網路連線')); };
-          document.head.appendChild(script);
-        }));
-        return optionalScripts.get(src);
+        return Tools.loadScript(src, { global: globalName });
       }
       const TESSERACT_URL = 'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js';
       const JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
@@ -851,16 +841,7 @@
         fileInput.value = '';
       });
 
-      dropZone.addEventListener('dragover', e => {
-        e.preventDefault();
-        dropZone.classList.add('dragover');
-      });
-      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-      dropZone.addEventListener('drop', e => {
-        e.preventDefault();
-        dropZone.classList.remove('dragover');
-        handleFiles(Array.from(e.dataTransfer.files));
-      });
+      Tools.dropzone(dropZone, fileInput);
       dropZone.addEventListener('click', e => {
         if (e.target !== fileInput) fileInput.click();
       });
@@ -1120,7 +1101,7 @@
         });
       }
       function escapeHtml(s) {
-        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return Tools.esc(s);
       }
 
       // Builds a single self-contained HTML file with each result's image and
@@ -1413,14 +1394,7 @@ ${imageSections}
 
       document.getElementById('downloadBtn').addEventListener('click', () => {
         if (!resultBlob) return;
-        const url = URL.createObjectURL(resultBlob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = resultFilename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        Tools.download(resultBlob, resultFilename);
       });
 
       // ---------- PDF 工具：合併 / 拆分 / 壓縮 / 解鎖 ----------
@@ -1431,17 +1405,11 @@ ${imageSections}
             document.querySelectorAll('.panel').forEach(q => q.classList.toggle('on', q.id === 'p-' + b.dataset.t));
           })
       );
-      const fmt = n => (n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB');
+      const fmt = n => Tools.fmt.size(n);
       const stem = f => f.name.replace(/\.pdf$/i, '');
       const PDFT = { type: 'application/pdf' };
       function dl(blob, name) {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+        Tools.download(blob, name);
       }
       const busy = (btn, msg, fn) => async () => {
         btn.disabled = true;
@@ -1858,13 +1826,7 @@ ${imageSections}
       });
 
       // ---------- 拖曳上傳 ----------
-      ['dragover', 'drop'].forEach(ev =>
-        window.addEventListener(ev, e => {
-          if (!e.target.closest || !e.target.closest('.dz')) e.preventDefault();
-        })
-      );
-      const isFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-      [
+            [
         ['p-merge', 'mgIn', true],
         ['p-split', 'spIn', false],
         ['p-comp', 'cpIn', false],
@@ -1884,40 +1846,7 @@ ${imageSections}
         h.className = 'dzh';
         h.textContent = multi ? `也可以直接把多個${word}拖曳到這個區塊，或按 Ctrl／⌘+V 貼上。` : `也可以直接把 ${word} 拖曳到這個區塊，或按 Ctrl／⌘+V 貼上。`;
         sec.insertBefore(h, sec.querySelector('.row,.lst,.opt,.pgrid,input[type=text]') || null);
-        let depth = 0;
-        sec.addEventListener('dragenter', e => {
-          if (!isFiles(e)) return;
-          e.preventDefault();
-          depth++;
-          sec.classList.add('over');
-        });
-        sec.addEventListener('dragleave', () => {
-          if (--depth <= 0) {
-            depth = 0;
-            sec.classList.remove('over');
-          }
-        });
-        sec.addEventListener('dragover', e => {
-          if (!isFiles(e)) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'copy';
-        });
-        sec.addEventListener('drop', e => {
-          if (!isFiles(e)) return;
-          e.preventDefault();
-          depth = 0;
-          sec.classList.remove('over');
-          let fs = [...e.dataTransfer.files].filter(ok);
-          if (!fs.length) {
-            alert('請拖曳' + word + '檔案');
-            return;
-          }
-          if (!multi) fs = fs.slice(0, 1);
-          const dt = new DataTransfer();
-          fs.forEach(f => dt.items.add(f));
-          inp.files = dt.files;
-          inp.dispatchEvent(new Event('change'));
-        });
+        Tools.dropzone(sec, inp, { hover: 'over', strict: true });
       });
     </script>
     <script>
@@ -2158,16 +2087,7 @@ ${imageSections}
         loadFile(e.target.files[0]);
         e.target.value = '';
       });
-      $('drop').addEventListener('dragover', e => {
-        e.preventDefault();
-        $('drop').classList.add('over');
-      });
-      $('drop').addEventListener('dragleave', () => $('drop').classList.remove('over'));
-      $('drop').addEventListener('drop', e => {
-        e.preventDefault();
-        $('drop').classList.remove('over');
-        loadFile(e.dataTransfer.files[0]);
-      });
+      Tools.dropzone($('drop'), $('file'), { hover: 'over' });
       view.addEventListener('pointerdown', e => {
         if (!baseCanvas || busy) return;
         e.preventDefault();
@@ -2240,14 +2160,7 @@ ${imageSections}
         return canvas;
       }
       function downloadBlob(blob, name) {
-        const u = URL.createObjectURL(blob),
-          a = document.createElement('a');
-        a.href = u;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(u), 10000);
+        Tools.download(blob, name);
       }
       function canvasBlob(canvas, type = 'image/png', quality = 0.94) {
         return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(Error('無法產生輸出檔案'))), type, quality));

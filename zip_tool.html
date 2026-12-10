@@ -24,9 +24,6 @@
         width: 100%;
         min-width: 0;
       }
-      option {
-        background: var(--card);
-      }
       label.l {
         display: block;
         margin-bottom: 4px;
@@ -207,7 +204,7 @@
       }
     </style>
   </head>
-  <body>
+  <body data-ui="option">
     <div class="wrap">
       <header>
         <div>
@@ -369,7 +366,6 @@
 
       <footer>查詢與翻譯結果僅供書寫參考，實際以中華郵政官方資料為準。</footer>
     </div>
-    <div id="toast"></div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
     <script>
@@ -925,19 +921,14 @@ function roadPairsFrom(j){
 
       /* ================= 介面 ================= */
       const $ = id => document.getElementById(id);
-      const esc = s =>
-        String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const esc = s => Tools.esc(s);
       const BASE = 'data/';
       let DB = null,
         MODE = '',
         STAT = '';
 
       function toast(t) {
-        const el = $('toast');
-        el.textContent = t;
-        el.classList.add('on');
-        clearTimeout(toast.t);
-        toast.t = setTimeout(() => el.classList.remove('on'), 1400);
+        Tools.toast(t, { ms: 1400 });
       }
 
       /* ---- IndexedDB（臨時匯入） ---- */
@@ -1067,7 +1058,7 @@ function roadPairsFrom(j){
         const KEY = 'zip-fold';
         let st = {};
         try {
-          st = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+          st = Tools.store.get(KEY, {}) || {};
         } catch (e) {}
         document.querySelectorAll('details.blk').forEach(d => {
           if (st[d.dataset.k] === true) d.open = true;
@@ -1075,7 +1066,7 @@ function roadPairsFrom(j){
           d.addEventListener('toggle', () => {
             st[d.dataset.k] = d.open;
             try {
-              localStorage.setItem(KEY, JSON.stringify(st));
+              Tools.store.set(KEY, st);
             } catch (e) {}
           });
         });
@@ -1271,7 +1262,7 @@ function roadPairsFrom(j){
         const c = e.target.closest('[data-copy]');
         if (c) {
           const v = c.dataset.copy;
-          (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(
+          Tools.copy(v).then(
             () => toast('已複製：' + v),
             () => toast('無法自動複製，請手動選取')
           );
@@ -1631,19 +1622,7 @@ function roadPairsFrom(j){
         onFile(e.target.files[0]);
         e.target.value = '';
       });
-      ['dragenter', 'dragover'].forEach(ev =>
-        $('drop').addEventListener(ev, e => {
-          e.preventDefault();
-          $('drop').classList.add('dragover');
-        })
-      );
-      ['dragleave', 'drop'].forEach(ev =>
-        $('drop').addEventListener(ev, e => {
-          e.preventDefault();
-          $('drop').classList.remove('dragover');
-        })
-      );
-      $('drop').addEventListener('drop', e => onFile(e.dataTransfer.files[0]));
+      Tools.dropzone($('drop'), $('file'));
       $('urlgo').addEventListener('click', async () => {
         const u = $('url').value.trim();
         if (!u) return;
@@ -1702,11 +1681,7 @@ function roadPairsFrom(j){
         }
         toast('壓縮中…');
         const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'data.zip';
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        Tools.download(blob, 'data.zip');
         toast('已下載 data.zip（' + info.join('、') + '）');
       });
 

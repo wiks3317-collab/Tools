@@ -13,20 +13,14 @@
     />
 <script src="common.js"></script>
     <link rel="stylesheet" href="style.css" />
-    <style>
-.tabs button{font:inherit;font-size:13px;cursor:pointer}
-.note{margin:0}
-@media (max-width:600px){.themes{width:100%;justify-content:flex-start}}
-:where(#pane-emoji) .msg{
+    <style>:where(#pane-emoji, #pane-symbol) .msg{
         margin: 2px 0 0;
-      }
-:where(#pane-emoji) input[type='text']{
+      }:where(#pane-emoji, #pane-symbol) input[type='text']{
         width: 100%;
         font: inherit;
         font-size: 14px;
         padding: 6px 10px;
-      }
-:where(#pane-emoji) textarea{
+      }:where(#pane-emoji, #pane-symbol) textarea{
         font: inherit;
         font-size: 14px;
         padding: 6px 10px;
@@ -44,8 +38,7 @@
         font-size: 22px;
         line-height: 1.4;
         min-height: 56px;
-      }
-:where(#pane-emoji) .row{
+      }:where(#pane-emoji, #pane-symbol) .row{
         display: flex;
         align-items: center;
         flex-wrap: wrap;
@@ -72,22 +65,6 @@
         src: url('https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1/dist/TwemojiCountryFlags.woff2') format('woff2');
         font-display: swap;
       }
-:where(#pane-symbol) .msg{
-        margin: 2px 0 0;
-      }
-:where(#pane-symbol) input[type='text']{
-        width: 100%;
-        font: inherit;
-        font-size: 14px;
-        padding: 6px 10px;
-      }
-:where(#pane-symbol) textarea{
-        font: inherit;
-        font-size: 14px;
-        padding: 6px 10px;
-        border: 1px solid var(--bd);
-        border-radius: 6px;
-      }
 :where(#pane-symbol) textarea{
         font-family: var(--sym);
         font-size: 22px;
@@ -96,12 +73,6 @@
       }
 :root{
         --sym: 'Noto Sans TC', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols', 'Noto Sans Symbols 2', 'Noto Sans Math', 'Cambria Math', 'Arial Unicode MS', sans-serif;
-      }
-:where(#pane-symbol) .row{
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        margin-top: 8px;
       }
 :where(#pane-symbol) .grid{
         grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
@@ -169,7 +140,7 @@
       }
 </style>
   </head>
-  <body>
+  <body data-ui="tabsbtn note">
     <div class="wrap">
       <header>
         <div>
@@ -257,8 +228,7 @@
         碼、HTML、JavaScript、CSS 寫法。</p>
 
       </div>
-      <div id="e_toast"></div>
-      <div id="s_toast"></div>
+
     </div>
       <script>
 (function () {
@@ -3705,35 +3675,17 @@ const $ = id => document.getElementById(id);
         recent = [],
         tone = 0;
       try {
-        recent = JSON.parse(localStorage.getItem('emoji-recent') || '[]');
-        tone = +localStorage.getItem('emoji-tone') || 0;
+        recent = Tools.store.get('emoji-recent', []);
+        tone = +Tools.store.getRaw('emoji-tone') || 0;
       } catch (e) {}
       const show = x => (x[5] ? x[0].replace(/\u{1F3FB}/gu, MODS[tone]) : x[0]);
       const tabs = ['全部', '最近使用', ...CATS];
 
       function toast(t) {
-        const el = $('toast');
-        el.textContent = t;
-        el.classList.add('on');
-        clearTimeout(toast.t);
-        toast.t = setTimeout(() => el.classList.remove('on'), 1200);
+        Tools.toast(t, { ms: 1200 });
       }
       async function copy(t) {
-        try {
-          await navigator.clipboard.writeText(t);
-          return true;
-        } catch (e) {
-          const ta = document.createElement('textarea');
-          ta.value = t;
-          document.body.appendChild(ta);
-          ta.select();
-          let ok = false;
-          try {
-            ok = document.execCommand('copy');
-          } catch (_) {}
-          ta.remove();
-          return ok;
-        }
+        return Tools.copy(t).then(() => true, () => false);
       }
       function render() {
         const terms = $('e_q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -3769,7 +3721,7 @@ const $ = id => document.getElementById(id);
         $('e_mix').value += e;
         recent = [e, ...recent.filter(x => x !== e)].slice(0, 30);
         try {
-          localStorage.setItem('emoji-recent', JSON.stringify(recent));
+          Tools.store.set('emoji-recent', recent);
         } catch (_) {}
         toast((await copy(e)) ? '已複製 ' + e : '複製失敗，請從組合區手動複製');
         if (cat === '最近使用') render();
@@ -3788,7 +3740,7 @@ const $ = id => document.getElementById(id);
       $('e_tone').onchange = () => {
         tone = +$('e_tone').value;
         try {
-          localStorage.setItem('emoji-tone', tone);
+          Tools.store.setRaw('emoji-tone', tone);
         } catch (e) {}
         render();
       };
@@ -3813,7 +3765,7 @@ const $ = id => document.getElementById(id);
       $('e_clrRecent').onclick = () => {
         recent = [];
         try {
-          localStorage.removeItem('emoji-recent');
+          Tools.store.remove('emoji-recent');
         } catch (e) {}
         render();
       };
@@ -5947,7 +5899,7 @@ const $ = id => document.getElementById(id);
         recent = [],
         cur = null;
       try {
-        recent = JSON.parse(localStorage.getItem('symbol-recent') || '[]');
+        recent = Tools.store.get('symbol-recent', []);
         if (!Array.isArray(recent)) recent = [];
       } catch (e) {
         recent = [];
@@ -5956,28 +5908,10 @@ const $ = id => document.getElementById(id);
       const U = c => c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
 
       function toast(t) {
-        const el = $('toast');
-        el.textContent = t;
-        el.classList.add('on');
-        clearTimeout(toast.t);
-        toast.t = setTimeout(() => el.classList.remove('on'), 1200);
+        Tools.toast(t, { ms: 1200 });
       }
       async function copy(t) {
-        try {
-          await navigator.clipboard.writeText(t);
-          return true;
-        } catch (e) {
-          const ta = document.createElement('textarea');
-          ta.value = t;
-          document.body.appendChild(ta);
-          ta.select();
-          let ok = false;
-          try {
-            ok = document.execCommand('copy');
-          } catch (_) {}
-          ta.remove();
-          return ok;
-        }
+        return Tools.copy(t).then(() => true, () => false);
       }
       function match(x, t) {
         if (x.h.includes(t) || x.c.includes(t)) return true;
@@ -6037,7 +5971,7 @@ const $ = id => document.getElementById(id);
         $('s_mix').value += c;
         recent = [c, ...recent.filter(v => v !== c)].slice(0, 40);
         try {
-          localStorage.setItem('symbol-recent', JSON.stringify(recent));
+          Tools.store.set('symbol-recent', recent);
         } catch (_) {}
         showInfo(x);
         toast((await copy(c)) ? '已複製 ' + c : '複製失敗，請從組合區手動複製');
@@ -6071,7 +6005,7 @@ const $ = id => document.getElementById(id);
       $('s_clrRecent').onclick = () => {
         recent = [];
         try {
-          localStorage.removeItem('symbol-recent');
+          Tools.store.remove('symbol-recent');
         } catch (e) {}
         render();
       };

@@ -196,11 +196,6 @@ option {
   align-items: center;
   gap: 6px;
 }
-.translate-toggle {
-  display: block;
-  margin-bottom: 10px;
-  cursor: pointer;
-}
 #translateOptions .field {
   display: flex;
   align-items: center;
@@ -1096,37 +1091,23 @@ body.embedded > .wrap > .privacy {
   display: none !important;
 }
 
-/* 貼上檔案：提示、提示訊息與閃動回饋（common.js） */
+/* 貼上檔案：提示與閃動回饋（common.js） */
 .paste-hint {
   display: block;
   margin-top: 4px;
   font-size: 12px;
   color: var(--mut);
 }
-.paste-toast {
-  position: fixed;
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
+#toast.has-btn {
+  pointer-events: auto;
+  border-radius: 12px;
   max-width: min(92vw, 520px);
-  padding: 10px 14px;
-  background: var(--card);
-  color: var(--fg);
-  border: 1px solid var(--bd);
-  border-left: 3px solid var(--pri);
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.5;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
-  z-index: 9999;
+  text-align: left;
 }
-.paste-toast[hidden] {
-  display: none;
+#toast.warn {
+  border-left: 3px solid #c9822b;
 }
-.paste-toast.warn {
-  border-left-color: #c9822b;
-}
-.paste-toast .pt-btns {
+#toast .pt-btns {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -1142,4 +1123,61 @@ body.embedded > .wrap > .privacy {
   100% {
     box-shadow: 0 0 0 0 transparent;
   }
+}
+
+/* 共用元件預設（原本在各頁內嵌樣式重複出現）。
+   在頁面 <body data-ui="option select row …"> 列出要啟用的項目；:where() 不增加權重，行為與原本的內嵌規則相同。 */
+:where([data-ui~='option']) option {
+  background: var(--card);
+}
+:where([data-ui~='select']) select {
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--bd);
+  border-radius: 6px;
+}
+:where([data-ui~='intext']) input[type='text'] {
+  font: inherit;
+  font-size: 13px;
+}
+:where([data-ui~='inpass']) input[type='password'] {
+  font: inherit;
+  font-size: 13px;
+}
+:where([data-ui~='row']) .row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+:where([data-ui~='h2']) h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:where([data-ui~='panel']) .panel {
+  display: none;
+}
+:where([data-ui~='msg2']) .msg {
+  margin: 2px 0 0;
+}
+:where([data-ui~='msg8']) .msg {
+  margin-top: 8px;
+}
+:where([data-ui~='tabsbtn']) .tabs button {
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+:where([data-ui~='note']) .note {
+  margin: 0;
+}
+:where([data-ui~='editors']) .editors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+:where([data-ui~='tw']) .tw {
+  overflow-x: auto;
+  border: 1px solid var(--bd);
 }

@@ -14,41 +14,8 @@
 <script src="common.js"></script>
     <link rel="stylesheet" href="style.css" />
     <style>
-      .msg {
-        margin: 2px 0 0;
-      }
-      .msg {
-        margin-top: 8px;
-      }
-      h2 {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      select {
-        font: inherit;
-        font-size: 13px;
-        border: 1px solid var(--bd);
-        border-radius: 6px;
-      }
-      input[type='text'], input[type='password'] {
-        font: inherit;
-        font-size: 13px;
-      }
       input[type='text'], input[type='password'] {
         width: 100%;
-      }
-      option {
-        background: var(--card);
-      }
-      .panel {
-        display: none;
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        margin: 10px 0;
       }
       textarea {
         display: block;
@@ -108,9 +75,8 @@
         }
       }
     </style>
-  <script src="worker_manager.js"></script>
 </head>
-  <body>
+  <body data-ui="option select intext inpass row h2 msg2 msg8">
     <div class="wrap">
       <header>
         <div>
@@ -235,8 +201,8 @@
         pend = null,
         stop = false,
         conv = null;
-      const fmt = n => (n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(0) + ' MB');
-      const p2 = n => String(n).padStart(2, '0');
+      const fmt = n => Tools.fmt.size(n);
+      const p2 = Tools.fmt.pad2;
       const tm = (s, ms) => {
         s = Math.max(0, s);
         const h = Math.floor(s / 3600),
@@ -322,23 +288,7 @@
       dz.onclick = e => {
         if (e.target !== $('fin')) $('fin').click();
       };
-      dz.ondragover = e => {
-        e.preventDefault();
-        dz.classList.add('dragover');
-      };
-      dz.ondragleave = () => dz.classList.remove('dragover');
-      dz.ondrop = e => {
-        e.preventDefault();
-        dz.classList.remove('dragover');
-        setFile(
-          [...e.dataTransfer.files].find(f => /^(audio|video)\//.test(f.type) || /\.(mp3|m4a|wav|mp4|mov|webm|ogg|flac|aac)$/i.test(f.name))
-        );
-      };
-      ['dragover', 'drop'].forEach(v =>
-        window.addEventListener(v, e => {
-          if (!dz.contains(e.target)) e.preventDefault();
-        })
-      );
+      Tools.dropzone(dz, $('fin'), { strict: true });
       // Worker
       function mk() {
         worker = ToolWorkers.create(URL.createObjectURL(new Blob([$('wsrc').textContent], { type: 'text/javascript' })), { type: 'module' });
@@ -437,20 +387,8 @@
       }
       // 輸出
       // 選用的文字後處理套件延遲載入：沒有使用簡繁轉換／中文同音校正時，不下載相關套件。
-      const optionalScripts = new Map();
       function loadOptionalScript(src, globalName) {
-        if (window[globalName]) return Promise.resolve(true);
-        if (optionalScripts.has(src)) return optionalScripts.get(src);
-        const task = new Promise(resolve => {
-          const script = document.createElement('script');
-          script.src = src;
-          script.async = true;
-          script.onload = () => resolve(!!window[globalName]);
-          script.onerror = () => resolve(false);
-          document.head.appendChild(script);
-        });
-        optionalScripts.set(src, task);
-        return task;
+        return Tools.loadScript(src, { global: globalName }).then(() => true, () => false);
       }
       async function ensureTextHelpers() {
         if ($('t2').checked && !window.OpenCC) {
@@ -556,7 +494,7 @@
         return s;
       }
       try {
-        $('gl').value = localStorage.getItem('asr-glossary') || '';
+        $('gl').value = Tools.store.getRaw('asr-glossary') || '';
       } catch (e) {}
       if (!window.pinyinPro) {
         $('gh').checked = false;
@@ -565,7 +503,7 @@
       let gt;
       $('gl').oninput = () => {
         try {
-          localStorage.setItem('asr-glossary', $('gl').value);
+          Tools.store.setRaw('asr-glossary', $('gl').value);
         } catch (e) {}
         clearTimeout(gt);
         gt = setTimeout(async () => {
@@ -598,13 +536,7 @@
       }
       $('ts').onchange = $('t2').onchange = render;
       function save(text, name, type) {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([text], { type }));
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+        Tools.download(text, name, type);
       }
       const base = () => (file ? file.name.replace(/\.[^.]+$/, '') : 'transcript');
       $('dTxt').onclick = () => save($('out').value, base() + '.txt', 'text/plain;charset=utf-8');
@@ -618,12 +550,9 @@
         );
       $('cp').onclick = async () => {
         try {
-          await navigator.clipboard.writeText($('out').value);
+          await Tools.copy($('out').value);
           $('cp').textContent = '已複製';
-        } catch (e) {
-          $('out').select();
-          document.execCommand('copy');
-        }
+        } catch (e) {}
         setTimeout(() => ($('cp').textContent = '複製全文'), 1500);
       };
       // 執行

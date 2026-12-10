@@ -15,14 +15,6 @@
 <script src="common.js"></script>
     <link rel="stylesheet" href="style.css" />
     <style>
-      .tabs button {
-        font: inherit;
-        font-size: 13px;
-        cursor: pointer;
-      }
-      .note {
-        margin: 0;
-      }
       @media (max-width: 600px) {
         .themes {
           width: 100%;
@@ -348,9 +340,8 @@
       }
       }
     </style>
-  <script src="worker_manager.js"></script>
 </head>
-  <body>
+  <body data-ui="tabsbtn note">
     <div class="wrap">
       <header>
         <div>
@@ -458,21 +449,13 @@
     </div>
     <script>
       (function () {
-      const optionalScripts = new Map();
       function loadOptionalScript(src, globalName) {
-        if (window[globalName]) return Promise.resolve(window[globalName]);
-        if (!optionalScripts.has(src)) optionalScripts.set(src, new Promise((resolve, reject) => {
-          const script = document.createElement('script'); script.src = src; script.async = true;
-          script.onload = () => window[globalName] ? resolve(window[globalName]) : reject(new Error(globalName + ' 載入後未初始化'));
-          script.onerror = () => { optionalScripts.delete(src); reject(new Error('無法載入 ' + globalName + '，請確認網路連線')); };
-          document.head.appendChild(script);
-        }));
-        return optionalScripts.get(src);
+        return Tools.loadScript(src, { global: globalName });
       }
       const MAMMOTH_URL = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
       const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
       const $ = id => document.getElementById(id);
-      const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+      const esc = s => Tools.esc(s);
       const EXT = 'txt,md,js,c,docx,h,cpp,py,java,ts,html,css,json,xml,yml,yaml,csv,sh,sql,log,ini,php,go,rs,rb,kt,swift,cs'.split(',');
       const F = { A: null, B: null };
 
@@ -862,7 +845,7 @@
         ST = { add: '新增', del: '刪除', mod: '修改', same: '相同' };
       let LAST = null,
         selKeys = new Set();
-      const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const esc = s => Tools.esc(s);
       function parseText(t) {
         t = t.replace(/^\uFEFF/, '');
         // Count possible delimiters outside quoted fields in the first logical record.
@@ -1009,17 +992,7 @@
         dz.onclick = e => {
           if (e.target !== fi) fi.click();
         };
-        dz.ondragover = e => {
-          e.preventDefault();
-          dz.classList.add('dragover');
-        };
-        dz.ondragleave = () => dz.classList.remove('dragover');
-        dz.ondrop = e => {
-          e.preventDefault();
-          dz.classList.remove('dragover');
-          const f = e.dataTransfer.files[0];
-          if (f) loadFile(s, f);
-        };
+        Tools.dropzone(dz, fi);
         $('sh' + K).onchange = e => {
           S[s].sheet = e.target.value;
           $('info' + K).textContent = S[s].name + '：' + rowsOf(s).length + ' 列';
@@ -1035,11 +1008,6 @@
           }, 400);
         };
       });
-      ['dragover', 'drop'].forEach(v =>
-        window.addEventListener(v, e => {
-          if (!e.target.closest('.drop-zone')) e.preventDefault();
-        })
-      );
       $('hdr').onchange = renderKeys;
       function renderKeys() {
         const cols = [...new Set(['a', 'b'].filter(s => S[s]).flatMap(s => table(s).cols))];

@@ -124,19 +124,140 @@
   });
 })();
 
-/* ===== 貼上檔案（Ctrl／⌘+V）=====
-   在任何有上傳區的頁面按 Ctrl／⌘+V，就把剪貼簿裡的檔案（截圖、複製的圖片、在檔案總管複製的 PDF 等）
-   交給目前看得到的 <input type="file">，等同使用者自己選檔，所以各工具原本的處理邏輯不用改。
-   防呆：純文字貼上完全不干涉；Excel／Word 複製儲存格夾帶的圖片會略過；依 accept 過濾格式；
-   多個上傳區時優先貼到最後點擊／滑過的那一個，否則跳出選擇；截圖 image.png 自動加時間戳記改名；
-   單檔欄位收到多檔只取第 1 個並提示；資料夾上傳欄位不處理。
-   選用屬性：data-paste-label="顯示名稱"、data-paste="off"（該欄位或其容器不接受貼上）。 */
-(function () {
+/* ===== Tools：各工具共用函式 =====
+   Tools.esc / fmt / download / copy / toast / loadScript / store / dropzone，以及貼上檔案（Ctrl／⌘+V）。
+   ToolWorkers：Worker 建立與 Promise 版執行。 */
+(function (global) {
   'use strict';
+  const T = (global.Tools = {});
+  const pad2 = n => String(n).padStart(2, '0');
+
+  /* ---- 跳脫 HTML ---- */
+  const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  T.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ENT[c]);
+
+  /* ---- 格式化 ---- */
+  T.fmt = {
+    pad2,
+    size(n) {
+      n = Number(n);
+      if (!Number.isFinite(n) || n < 0) return '-';
+      if (n < 1024) return n + ' B';
+      const u = ['KB', 'MB', 'GB', 'TB'];
+      let i = -1;
+      do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
+      return n.toFixed(i === 0 ? 1 : 2) + ' ' + u[i];
+    },
+    datetime(d) {
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    },
+  };
+
+  /* ---- 下載（自動釋放記憶體、清掉檔名中的非法字元） ---- */
+  T.download = (data, name, type) => {
+    const blob = data instanceof Blob ? data : new Blob([data], type ? { type } : undefined);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = String(name || 'download').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200) || 'download';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+  };
+
+  /* ---- 複製：優先用 Clipboard API，不行就退回 execCommand；成功 resolve(true)，失敗 reject（同 writeText） ---- */
+  T.copy = async text => {
+    text = String(text ?? '');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) {}
+    const prev = document.activeElement;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    if (prev && prev.focus) prev.focus();
+    if (!ok) throw new Error('無法複製到剪貼簿');
+    return true;
+  };
+
+  /* ---- 提示訊息（沿用 style.css 的 #toast）；opts：{ ms, kind:'warn', buttons:[[文字, 函式]] } ---- */
+  let toastTimer = 0;
+  T.toast = (msg, opts) => {
+    opts = typeof opts === 'number' ? { ms: opts } : opts || {};
+    let el = document.getElementById('toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.toggle('warn', opts.kind === 'warn');
+    el.classList.toggle('has-btn', !!(opts.buttons && opts.buttons.length));
+    if (opts.buttons && opts.buttons.length) {
+      const box = document.createElement('div');
+      box.className = 'pt-btns';
+      opts.buttons.forEach(([text, fn]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn';
+        b.textContent = text;
+        b.onclick = () => { el.classList.remove('on'); fn(); };
+        box.appendChild(b);
+      });
+      el.appendChild(box);
+    }
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('on'), opts.ms || (opts.buttons ? 15000 : opts.kind === 'warn' ? 6000 : 2200));
+  };
+
+  /* ---- 動態載入外部腳本（同網址只載一次、有逾時；global 指定載入後要出現的全域名稱） ---- */
+  const scripts = new Map();
+  T.loadScript = (src, opts) => {
+    opts = opts || {};
+    const g = opts.global;
+    if (g && global[g]) return Promise.resolve(global[g]);
+    if (!scripts.has(src))
+      scripts.set(src, new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        let timer = 0;
+        const fail = msg => { clearTimeout(timer); scripts.delete(src); s.remove(); rej(new Error(msg)); };
+        timer = setTimeout(() => fail('載入逾時：' + (g || src) + '，請確認網路連線'), opts.timeout || 30000);
+        s.onload = () => { clearTimeout(timer); g && !global[g] ? fail(g + ' 載入後未初始化') : res(g ? global[g] : undefined); };
+        s.onerror = () => fail('無法載入 ' + (g || src) + '，請確認網路連線');
+        document.head.appendChild(s);
+      }));
+    return scripts.get(src);
+  };
+
+  /* ---- localStorage 安全存取（不拋錯；鍵名沿用各工具原本的，不加前綴） ---- */
+  T.store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null || v === '' ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    getRaw(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    setRaw(k, v) { try { localStorage.setItem(k, String(v)); return true; } catch (e) { return false; } },
+    remove(k) { try { localStorage.removeItem(k); return true; } catch (e) { return false; } },
+  };
+
+  /* ---- 檔案進入：選檔／拖曳／貼上共用同一條路徑（填入 <input type=file> 並觸發 change） ---- */
   const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp', 'image/svg+xml': 'svg', 'application/pdf': 'pdf', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'video/mp4': 'mp4', 'text/plain': 'txt' };
   const vis = el => !!(el && el.getClientRects().length);
-  const pad = n => String(n).padStart(2, '0');
-  let lastHost = null, lastSig = '', lastSigAt = 0, toastEl = null, toastTimer = 0;
+  let lastHost = null, lastSig = '', lastSigAt = 0;
 
   function accepts(file, accept) {
     const rules = (accept || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
@@ -145,51 +266,9 @@
     return rules.some(r => (r[0] === '.' ? name.endsWith(r) : r.endsWith('/*') ? type.startsWith(r.slice(0, -1)) : type === r));
   }
 
-  function targets() {
-    return [...document.querySelectorAll('input[type=file]')]
-      .filter(i => !i.disabled && !i.hasAttribute('webkitdirectory') && !i.closest('[data-paste="off"]') && vis(i.parentElement))
-      .map(input => ({ input, host: input.closest('.drop-zone,label,button') || input.parentElement }));
-  }
-
-  const labelOf = c => c.input.dataset.pasteLabel || (c.host.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 16) || c.input.id || '上傳區';
-
-  function acceptedText(cands) {
-    const names = { 'image/*': '圖片', 'audio/*': '音訊', 'video/*': '影片', 'application/pdf': 'PDF' };
-    const set = new Set();
-    cands.forEach(c => (c.input.accept ? c.input.accept.split(',') : ['任何檔案']).forEach(r => set.add(names[r.trim()] || r.trim())));
-    return [...set].slice(0, 8).join('、');
-  }
-
-  function toast(msg, kind, buttons) {
-    if (!toastEl) {
-      toastEl = document.createElement('div');
-      toastEl.setAttribute('role', 'status');
-      toastEl.setAttribute('aria-live', 'polite');
-      document.body.appendChild(toastEl);
-    }
-    toastEl.className = 'paste-toast' + (kind === 'warn' ? ' warn' : '');
-    toastEl.textContent = msg;
-    if (buttons && buttons.length) {
-      const box = document.createElement('div');
-      box.className = 'pt-btns';
-      buttons.forEach(([text, fn]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'btn';
-        b.textContent = text;
-        b.onclick = () => { toastEl.hidden = true; fn(); };
-        box.appendChild(b);
-      });
-      toastEl.appendChild(box);
-    }
-    toastEl.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toastEl.hidden = true), buttons && buttons.length ? 15000 : kind === 'warn' ? 6000 : 3500);
-  }
-
   // 截圖／網頁圖片常叫 image.png，連續貼會撞名；改成「貼上_日期_時間」
   function renameGeneric(files) {
-    const d = new Date(), stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const d = new Date(), stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
     return files.map((f, i) => {
       if (f.name && !/^(image|blob|untitled|unnamed)(\.\w+)?$/i.test(f.name)) return f;
       const ext = (f.name.match(/\.(\w+)$/) || [])[1] || EXT[f.type] || 'bin';
@@ -201,31 +280,83 @@
     });
   }
 
-  function deliver(c, files) {
+  const labelOf = c => c.input.dataset.pasteLabel || (c.host.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 16) || c.input.id || '上傳區';
+
+  // o：{ strict（依 accept 過濾，預設 true）、rename、quiet（成功時不提示）、verb }
+  function deliver(c, files, o) {
+    o = o || {};
     const inp = c.input;
-    let use = files.filter(f => accepts(f, inp.accept)), note = '';
-    const skipped = files.length - use.length;
-    if (!inp.multiple && use.length > 1) {
-      use = use.slice(0, 1);
-      note = '（此區一次只收 1 個檔案，已使用第 1 個）';
-    } else if (skipped > 0) note = `（略過 ${skipped} 個不支援的檔案）`;
-    use = renameGeneric(use);
+    let use = o.strict === false ? files.slice() : files.filter(f => accepts(f, inp.accept));
+    if (!use.length) return T.toast('這裡不接受這種檔案格式。', { kind: 'warn' });
+    let note = '';
+    if (!inp.multiple && use.length > 1) { use = use.slice(0, 1); note = '（此區一次只收 1 個檔案，已使用第 1 個）'; }
+    else if (use.length < files.length && o.strict !== false) note = `（略過 ${files.length - use.length} 個不支援的檔案）`;
+    if (o.rename) use = renameGeneric(use);
     try {
       const dt = new DataTransfer();
       use.forEach(f => dt.items.add(f));
       inp.files = dt.files;
     } catch (e) {
-      toast('這個瀏覽器不支援貼上到此欄位，請改用拖曳或點選選擇檔案。', 'warn');
-      return;
+      return T.toast('這個瀏覽器不支援這個操作，請改用點選選擇檔案。', { kind: 'warn' });
     }
     inp.dispatchEvent(new Event('input', { bubbles: true }));
     inp.dispatchEvent(new Event('change', { bubbles: true }));
+    if (o.quiet) return;
     c.host.classList.add('paste-flash');
     setTimeout(() => c.host.classList.remove('paste-flash'), 900);
-    toast(`已貼上 ${use.length} 個檔案到「${labelOf(c)}」${note}`);
+    T.toast(`已${o.verb || '貼上'} ${use.length} 個檔案到「${labelOf(c)}」${note}`);
   }
 
-  // 記住最後點擊／滑過的上傳區，同頁有多個上傳區時（例如 A／B）就貼到那一個
+  const hasFiles = e => !!(e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files'));
+
+  // 拖曳區：zone 收拖曳，檔案交給 input（走原本的 change 處理）。o：{ hover（高亮 class，預設 dragover）、hoverEl、strict }
+  T.dropzone = (zone, input, o) => {
+    o = o || {};
+    const cls = o.hover || 'dragover', hov = o.hoverEl || zone;
+    const on = e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'copy'; } catch (_) {}
+      hov.classList.add(cls);
+    };
+    zone.addEventListener('dragenter', on);
+    zone.addEventListener('dragover', on);
+    zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) hov.classList.remove(cls); });
+    zone.addEventListener('drop', e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      hov.classList.remove(cls);
+      const files = [...e.dataTransfer.files];
+      if (files.length) deliver({ input, host: hov }, files, { strict: !!o.strict, quiet: true });
+    });
+  };
+
+  // 全頁防誤放：檔案掉在上傳區以外的地方時，不讓瀏覽器直接開啟該檔而離開工具
+  ['dragover', 'drop'].forEach(ev =>
+    global.addEventListener(ev, e => {
+      if (e.defaultPrevented || !hasFiles(e)) return;
+      if (e.target.closest && e.target.closest('input[type=file]')) return;
+      e.preventDefault();
+    })
+  );
+
+  /* ---- 貼上檔案（Ctrl／⌘+V）----
+     在有上傳區的頁面按 Ctrl／⌘+V，把剪貼簿裡的檔案交給目前看得到的 <input type=file>。
+     防呆：純文字貼上不干涉；Excel／Word 複製儲存格夾帶的圖片略過；依 accept 過濾；多個上傳區時貼到最後點擊／滑過的，
+     否則跳出選擇；截圖 image.png 自動改名；單檔欄位只取第 1 個；資料夾上傳欄位不處理。
+     選用屬性：data-paste-label="顯示名稱"、data-paste="off"。 */
+  function targets() {
+    return [...document.querySelectorAll('input[type=file]')]
+      .filter(i => !i.disabled && !i.hasAttribute('webkitdirectory') && !i.closest('[data-paste="off"]') && vis(i.parentElement))
+      .map(input => ({ input, host: input.closest('.drop-zone,label,button') || input.parentElement }));
+  }
+  function acceptedText(cands) {
+    const names = { 'image/*': '圖片', 'audio/*': '音訊', 'video/*': '影片', 'application/pdf': 'PDF' };
+    const set = new Set();
+    cands.forEach(c => (c.input.accept ? c.input.accept.split(',') : ['任何檔案']).forEach(r => set.add(names[r.trim()] || r.trim())));
+    return [...set].slice(0, 8).join('、');
+  }
+
   ['pointerover', 'pointerdown', 'focusin'].forEach(ev =>
     document.addEventListener(ev, e => {
       const t = e.target;
@@ -254,14 +385,14 @@
     lastSig = sig;
     lastSigAt = Date.now();
     e.preventDefault();
-    const ok = cands.map(c => Object.assign({}, c, { n: files.filter(f => accepts(f, c.input.accept)).length })).filter(c => c.n);
+    const ok = cands.filter(c => files.some(f => accepts(f, c.input.accept)));
     if (!ok.length) {
-      toast(`這裡不接受貼上的檔案格式。可接受：${acceptedText(cands)}。（要貼 PDF 等檔案，請先在檔案總管／Finder 複製檔案本身）`, 'warn');
+      T.toast(`這裡不接受貼上的檔案格式。可接受：${acceptedText(cands)}。（要貼 PDF 等檔案，請先在檔案總管／Finder 複製檔案本身）`, { kind: 'warn' });
       return;
     }
     const pick = ok.length === 1 ? ok[0] : ok.find(c => lastHost && c.host.contains(lastHost));
-    if (pick) return deliver(pick, files);
-    toast('要貼到哪一個？（也可先把滑鼠移到上傳區再按 Ctrl／⌘+V）', 'info', ok.map(c => [labelOf(c), () => deliver(c, files)]));
+    if (pick) return deliver(pick, files, { rename: true });
+    T.toast('要貼到哪一個？（也可先把滑鼠移到上傳區再按 Ctrl／⌘+V）', { buttons: ok.map(c => [labelOf(c), () => deliver(c, files, { rename: true })]) });
   });
 
   // 在各上傳區補一行貼上提示
@@ -274,4 +405,28 @@
       h.appendChild(s);
     });
   });
-})();
+
+  /* ---- Worker ---- */
+  global.ToolWorkers = Object.freeze({
+    create(path, options) {
+      return new Worker(new URL(path, document.baseURI), options || undefined);
+    },
+    // 送一則訊息並等結果：收到 type 為 doneTypes（預設 'done'）的訊息就 resolve，'error' 就 reject，'progress' 交給 onProgress；結束後自動 terminate。
+    run(path, message, o) {
+      o = o || {};
+      return new Promise((resolve, reject) => {
+        let w;
+        try { w = global.ToolWorkers.create(path, o.options); } catch (e) { return reject(e); }
+        const end = fn => v => { w.terminate(); fn(v); };
+        w.onmessage = e => {
+          const m = e.data || {};
+          if (m.type === 'progress') o.onProgress && o.onProgress(m);
+          else if (m.type === 'error') end(reject)(new Error(m.message || '處理失敗'));
+          else if ((o.doneTypes || ['done']).includes(m.type)) end(resolve)(m);
+        };
+        w.onerror = e => end(reject)(new Error(e.message || 'Worker 載入失敗'));
+        w.postMessage(message, o.transfer || []);
+      });
+    },
+  });
+})(window);

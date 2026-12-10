@@ -14,33 +14,6 @@
 <script src="common.js"></script>
     <link rel="stylesheet" href="style.css" />
     <style>
-      .msg {
-        margin-top: 8px;
-      }
-      h2 {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      select {
-        font: inherit;
-        font-size: 13px;
-        border: 1px solid var(--bd);
-        border-radius: 6px;
-      }
-      input[type='text'] {
-        font: inherit;
-        font-size: 13px;
-      }
-      option {
-        background: var(--card);
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        margin: 10px 0;
-      }
       .opt {
         gap: 16px;
         align-items: center;
@@ -66,9 +39,8 @@
         color: var(--pri);
       }
     </style>
-  <script src="worker_manager.js"></script>
 </head>
-  <body>
+  <body data-ui="option select intext row h2 msg8">
     <div class="wrap">
       <header>
         <div>
@@ -146,8 +118,8 @@
       let files = [],
         outs = [];
 
-      const fmt = n => (n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
-      const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const fmt = n => Tools.fmt.size(n);
+      const esc = s => Tools.esc(s);
       const extOf = f => f.name.split('.').pop().toLowerCase();
       const child = (p, ns, n) => [...p.children].find(c => c.localName === n && c.namespaceURI === ns);
       const insBefore = (p, e, names) => {
@@ -342,21 +314,7 @@
       dz.onclick = e => {
         if (e.target !== $('fin')) $('fin').click();
       };
-      dz.ondragover = e => {
-        e.preventDefault();
-        dz.classList.add('dragover');
-      };
-      dz.ondragleave = () => dz.classList.remove('dragover');
-      dz.ondrop = e => {
-        e.preventDefault();
-        dz.classList.remove('dragover');
-        addFiles(e.dataTransfer.files);
-      };
-      ['dragover', 'drop'].forEach(v =>
-        window.addEventListener(v, e => {
-          if (!dz.contains(e.target)) e.preventDefault();
-        })
-      );
+      Tools.dropzone(dz, $('fin'));
       $('clr').onclick = () => {
         files = [];
         outs = [];
@@ -403,10 +361,7 @@
       $('dl').onclick = async () => {
         const z = new JSZip();
         outs.forEach(r => z.file(r.name, r.blob));
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(await z.generateAsync({ type: 'blob' }));
-        a.download = '改字型結果.zip';
-        a.click();
+        Tools.download(await z.generateAsync({ type: 'blob' }), '改字型結果.zip');
       };
     </script>
   </body>

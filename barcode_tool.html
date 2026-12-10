@@ -14,41 +14,8 @@
 <script src="common.js"></script>
     <link rel="stylesheet" href="style.css" />
     <style>
-      .msg {
-        margin: 2px 0 0;
-      }
-      .msg {
-        margin-top: 8px;
-      }
-      h2 {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      select {
-        font: inherit;
-        font-size: 13px;
-        border: 1px solid var(--bd);
-        border-radius: 6px;
-      }
-      input[type='text'], input[type='password'] {
-        font: inherit;
-        font-size: 13px;
-      }
       input[type='text'], input[type='password'] {
         width: 100%;
-      }
-      option {
-        background: var(--card);
-      }
-      .panel {
-        display: none;
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        margin: 10px 0;
       }
       .grid {
         grid-template-columns: 1fr 1fr;
@@ -128,7 +95,7 @@
       }
     </style>
   </head>
-  <body>
+  <body data-ui="option select intext inpass row h2 panel msg2 msg8">
     <div class="wrap">
       <header>
         <div>
@@ -308,13 +275,7 @@
       ['txt', 'ec', 'sc', 'mg', 'fg', 'bg', 'ht', 'it'].forEach(i => $(i).addEventListener('input', draw));
       $('fmt').onchange = fmtChange;
       function save(blob, name) {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+        Tools.download(blob, name);
       }
       $('dpng').onclick = () => {
         if (cur) $('cv').toBlob(b => save(b, $('fmt').value + '.png'));
@@ -354,7 +315,7 @@
         b.textContent = '複製';
         b.onclick = async () => {
           try {
-            await navigator.clipboard.writeText(r.text);
+            await Tools.copy(r.text);
             b.textContent = '已複製';
           } catch (e) {}
           setTimeout(() => (b.textContent = '複製'), 1500);
@@ -395,22 +356,7 @@
       dz.onclick = e => {
         if (e.target !== $('fin')) $('fin').click();
       };
-      dz.ondragover = e => {
-        e.preventDefault();
-        dz.classList.add('dragover');
-      };
-      dz.ondragleave = () => dz.classList.remove('dragover');
-      dz.ondrop = e => {
-        e.preventDefault();
-        dz.classList.remove('dragover');
-        const f = [...e.dataTransfer.files].find(f => /^image\//.test(f.type));
-        if (f) scanFile(f);
-      };
-      ['dragover', 'drop'].forEach(v =>
-        window.addEventListener(v, e => {
-          if (!dz.contains(e.target)) e.preventDefault();
-        })
-      );
+      Tools.dropzone(dz, $('fin'), { strict: true });
       let stream = null,
         timer = null;
       function camOff() {

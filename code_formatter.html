@@ -25,15 +25,6 @@
       .privacy b {
         color: var(--fg);
       }
-      select {
-        font: inherit;
-        font-size: 13px;
-        border: 1px solid var(--bd);
-        border-radius: 6px;
-      }
-      option {
-        background: var(--card);
-      }
       .row {
         display: flex;
         align-items: center;
@@ -65,11 +56,6 @@
       }
       #status.error {
         color: #bf616a;
-      }
-      .editors {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
       }
       section.panel {
         padding: 0;
@@ -316,9 +302,8 @@
         }
       }
     </style>
-  <script src="worker_manager.js"></script>
 </head>
-  <body>
+  <body data-ui="option select editors">
     <div class="wrap">
       <header>
         <div>
@@ -492,7 +477,7 @@
       (() => {
         'use strict';
         const $ = id => document.getElementById(id);
-        const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+        const esc = s => Tools.esc(s);
         const source = $('source');
         const result = $('result');
 
@@ -563,14 +548,8 @@
           throw last || new Error('載入失敗');
         }
         function loadScript(src) {
-          return new Promise((ok, no) => {
-            const s = document.createElement('script');
-            s.src = src;
-            s.onload = ok;
-            s.onerror = () => no(new Error('無法載入 ' + src));
-            document.head.appendChild(s);
-          });
-        }
+        return Tools.loadScript(src);
+      }
 
         // =====================================================================
         // 語言表
@@ -1596,7 +1575,7 @@
         $('copyBtn').addEventListener('click', async () => {
           if (!result.value) return setStatus('目前沒有可複製的格式化結果。', 'error');
           try {
-            await navigator.clipboard.writeText(result.value);
+            await Tools.copy(result.value);
             setStatus('已複製格式化結果。', 'good');
           } catch {
             result.focus();
@@ -1612,14 +1591,7 @@
         });
         $('downloadBtn').addEventListener('click', () => {
           if (!result.value) return setStatus('目前沒有可下載的格式化結果。', 'error');
-          const url = URL.createObjectURL(new Blob([result.value], { type: 'text/plain;charset=utf-8' }));
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = 'formatted-code.' + LANGS[lang()].ext;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 10000);
+          Tools.download(result.value, 'formatted-code.' + LANGS[lang()].ext, 'text/plain;charset=utf-8');
           setStatus('已開始下載格式化結果。', 'good');
         });
         $('clearBtn').addEventListener('click', () => {

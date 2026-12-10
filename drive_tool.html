@@ -14,29 +14,9 @@
 <script src="common.js"></script>
     <link rel="stylesheet" href="style.css" />
     <style>
-      h2 {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      select {
-        font: inherit;
-        font-size: 13px;
-        border: 1px solid var(--bd);
-        border-radius: 6px;
-      }
       input[type='text'], input[type='password'], input[type='search'] {
         font: inherit;
         font-size: 13px;
-      }
-      option {
-        background: var(--card);
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        margin: 10px 0;
       }
       .sec-head {
         display: flex;
@@ -119,10 +99,6 @@
         color: var(--pri);
         border-color: transparent;
         cursor: default;
-      }
-      .tw {
-        overflow-x: auto;
-        border: 1px solid var(--bd);
       }
       table {
         width: 100%;
@@ -226,7 +202,7 @@
       }
     </style>
   </head>
-  <body>
+  <body data-ui="option select row h2 tw">
     <div class="wrap">
       <header>
         <div>
@@ -357,19 +333,19 @@
       const store = {
         get: k => {
           try {
-            return localStorage.getItem(k);
+            return Tools.store.getRaw(k);
           } catch (e) {
             return null;
           }
         },
         set: (k, v) => {
           try {
-            localStorage.setItem(k, v);
+            Tools.store.setRaw(k, v);
           } catch (e) {}
         },
         del: k => {
           try {
-            localStorage.removeItem(k);
+            Tools.store.remove(k);
           } catch (e) {}
         },
       };
@@ -381,13 +357,7 @@
       let busy = false;
       let loadSeq = 0;
 
-      const esc = s =>
-        String(s ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
+      const esc = s => Tools.esc(s);
 
       function setStatus(el, msg, type = '') {
         el.textContent = msg;
@@ -396,14 +366,7 @@
 
       function formatBytes(bytes) {
         if (bytes === null || bytes === undefined || bytes === '' || !Number.isFinite(Number(bytes))) return '-';
-        const units = ['B', 'KB', 'MB', 'GB'];
-        let i = 0,
-          v = Number(bytes);
-        while (v >= 1024 && i < units.length - 1) {
-          v /= 1024;
-          i++;
-        }
-        return `${v.toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
+        return Tools.fmt.size(bytes);
       }
 
       function formatRemain(h) {
@@ -419,7 +382,7 @@
       function formatTime(v) {
         const d = new Date(v);
         if (!v || isNaN(d)) return '-';
-        const p = n => String(n).padStart(2, '0');
+        const p = Tools.fmt.pad2;
         return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
       }
 
@@ -803,14 +766,7 @@
       }
 
       function saveBlob(blob, name) {
-        const a = document.createElement('a');
-        const u = URL.createObjectURL(blob);
-        a.href = u;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(u), 2000);
+        Tools.download(blob, name);
       }
 
       async function fetchFile(id, fallbackName, token) {
@@ -868,7 +824,7 @@
                 used = new Set();
               got.forEach(f => z.file(uniqueName(f.name, used), f.blob));
               const d = new Date(),
-                p = n => String(n).padStart(2, '0');
+                p = Tools.fmt.pad2;
               saveBlob(
                 await z.generateAsync({ type: 'blob', compression: 'STORE' }),
                 `快傳下載_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.zip`

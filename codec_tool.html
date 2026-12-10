@@ -21,9 +21,6 @@
         text-decoration: none;
         display: inline-block;
       }
-      .panel {
-        display: none;
-      }
       select {
         font: inherit;
         font-size: 13px;
@@ -43,9 +40,6 @@
         border: 1px solid var(--bd);
         border-radius: 6px;
       }
-      option {
-        background: var(--card);
-      }
       textarea {
         min-height: 150px;
         font:
@@ -55,12 +49,6 @@
           'Noto Sans TC',
           monospace;
         word-break: break-all;
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        margin: 10px 0;
       }
       .lbl {
         font-size: 12px;
@@ -198,9 +186,8 @@
         min-height: 180px;
       }
     </style>
-  <script src="worker_manager.js"></script>
 </head>
-  <body>
+  <body data-ui="option row panel">
     <div class="wrap">
       <header>
         <div>
@@ -325,21 +312,17 @@
         return u;
       }
       const utf8 = u => new TextDecoder('utf-8', { fatal: true }).decode(u);
-      const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB');
+      const size = n => Tools.fmt.size(n);
       const copy = async (t, b) => {
         try {
-          await navigator.clipboard.writeText(t);
+          await Tools.copy(t);
           const o = b.textContent;
           b.textContent = '已複製';
           setTimeout(() => (b.textContent = o), 1200);
         } catch (e) {}
       };
       function dl(blob, name) {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        Tools.download(blob, name);
       }
       document.querySelectorAll('#tabs button').forEach(
         b =>
@@ -730,19 +713,7 @@
       }
       $('ffile').onchange = e => doFile(e.target.files[0]);
       const dz = $('fdrop');
-      ['dragenter', 'dragover'].forEach(v =>
-        dz.addEventListener(v, e => {
-          e.preventDefault();
-          dz.classList.add('over');
-        })
-      );
-      ['dragleave', 'drop'].forEach(v =>
-        dz.addEventListener(v, e => {
-          e.preventDefault();
-          dz.classList.remove('over');
-        })
-      );
-      dz.addEventListener('drop', e => doFile(e.dataTransfer.files[0]));
+      Tools.dropzone(dz, $('ffile'), { hover: 'over' });
       $('fmode').onchange = showF;
       $('fclr').onclick = () => {
         ++base64Job;
@@ -1011,26 +982,14 @@
 
       /* ---------- 共用：拖曳區 ---------- */
       function wireDrop(zone, input, fn) {
-        ['dragenter', 'dragover'].forEach(v =>
-          zone.addEventListener(v, e => {
-            e.preventDefault();
-            zone.classList.add('over');
-          })
-        );
-        ['dragleave', 'drop'].forEach(v =>
-          zone.addEventListener(v, e => {
-            e.preventDefault();
-            zone.classList.remove('over');
-          })
-        );
-        zone.addEventListener('drop', e => fn([...e.dataTransfer.files]));
+        Tools.dropzone(zone, input, { hover: 'over' });
         input.onchange = e => {
           const fs = [...e.target.files];
           e.target.value = '';
           fn(fs);
         };
       }
-      const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+      const esc = s => Tools.esc(s);
 
       /* ---------- 檔案雜湊 ---------- */
       const ALG = ['MD5', 'SHA-1', 'SHA-256', 'SHA-384', 'SHA-512', 'CRC32', 'Adler-32'];

@@ -34,9 +34,6 @@
         width: 100%;
         min-width: 0;
       }
-      option {
-        background: var(--card);
-      }
       .conv {
         display: grid;
         grid-template-columns: 1fr auto 1fr;
@@ -248,7 +245,7 @@
       }
     </style>
   </head>
-  <body>
+  <body data-ui="option">
     <div class="wrap">
       <header>
         <div>
@@ -578,7 +575,6 @@
         </section>
       </div>
     </div>
-    <div id="toast"></div>
     <script>
       const $ = id => document.getElementById(id);
       // 單位：[代碼, 顯示名稱, 換算到基準單位的係數]
@@ -835,7 +831,7 @@
                 ? '台斤 = 0.6 kg，台兩 = 37.5 g。'
                 : '';
         try {
-          localStorage.setItem('unit-cat', k);
+          Tools.store.setRaw('unit-cat', k);
         } catch (e) {}
         calc();
       }
@@ -873,7 +869,7 @@
       };
       const copy = t => {
         try {
-          navigator.clipboard.writeText(t.replace(/,/g, ''));
+          Tools.copy(t.replace(/,/g, '')).catch(() => {});
           window.toast && toast('已複製');
         } catch (e) {}
       };
@@ -895,7 +891,7 @@
       // 即時匯率（open.er-api.com，免金鑰）；失敗時用內建備用值，並快取 6 小時
       async function loadFx() {
         try {
-          const c = JSON.parse(localStorage.getItem('unit-fx') || 'null');
+          const c = Tools.store.get('unit-fx', null);
           if (c && Date.now() - c.t < 216e5) {
             rates = c.r;
             fxInfo = '匯率更新時間：' + c.u;
@@ -910,7 +906,7 @@
             const u = new Date(j.time_last_update_utc).toLocaleString('zh-TW');
             fxInfo = '匯率更新時間：' + u;
             try {
-              localStorage.setItem('unit-fx', JSON.stringify({ t: Date.now(), r: rates, u }));
+              Tools.store.set('unit-fx', { t: Date.now(), r: rates, u });
             } catch (e) {}
           }
         } catch (e) {
@@ -919,7 +915,7 @@
       }
       let first = 'length';
       try {
-        first = localStorage.getItem('unit-cat') || first;
+        first = Tools.store.getRaw('unit-cat') || first;
       } catch (e) {}
       setCat(C[first] ? first : 'length');
       loadFx().then(() => {
@@ -1133,13 +1129,7 @@
       /*PURE-END*/
 
       // ===== 介面 =====
-      const toast = m => {
-        const t = $('toast');
-        t.textContent = m;
-        t.classList.add('on');
-        clearTimeout(toast.h);
-        toast.h = setTimeout(() => t.classList.remove('on'), 1100);
-      };
+      const toast = m => Tools.toast(m, { ms: 1100 });
       const kv = rows =>
         '<table class="kv">' +
         rows.map(([k, v, big]) => `<tr><td class="unit">${k}</td><td class="v${big ? ' big' : ''}" data-cp>${v}</td></tr>`).join('') +
@@ -1170,7 +1160,7 @@
         if (!c) return;
         const t = c.textContent.trim();
         try {
-          navigator.clipboard.writeText(t);
+          Tools.copy(t).catch(() => {});
           toast('已複製：' + (t.length > 30 ? t.slice(0, 30) + '…' : t));
         } catch (err) {}
       });
@@ -1490,12 +1480,12 @@
         document.querySelectorAll('#mainTabs [data-pane]').forEach(b =>
           b.addEventListener('click', () => {
             try {
-              localStorage.setItem(K, b.dataset.pane);
+              Tools.store.setRaw(K, b.dataset.pane);
             } catch (e) {}
           })
         );
         try {
-          const p = localStorage.getItem(K);
+          const p = Tools.store.getRaw(K);
           const b = p && document.querySelector(`#mainTabs [data-pane="${p}"]`);
           if (b) document.addEventListener('DOMContentLoaded', () => b.click());
         } catch (e) {}
@@ -1576,7 +1566,7 @@
         byId('baseResults').addEventListener('click', async e => {
           const out = e.target.closest('[data-base-copy]');
           if (!out) return;
-          try { await navigator.clipboard.writeText(out.textContent); byId('baseStatus').textContent = '已複製 ' + out.textContent; }
+          try { await Tools.copy(out.textContent); byId('baseStatus').textContent = '已複製 ' + out.textContent; }
           catch (_) { byId('baseStatus').textContent = '無法使用剪貼簿，請手動選取結果。'; }
         });
         function parseLogicInt(raw, radixChoice) {
@@ -1701,7 +1691,7 @@
       const LEGACY = { stamp: 'ownerStamp', travel: 'trip', outsrc: 'vendorICT', rent: 'venue', ovh: 'pm' };
       let cRows = defaultRows();
       try {
-        const sv = JSON.parse(localStorage.getItem(CKEY) || 'null');
+        const sv = Tools.store.get(CKEY, null);
         if (sv && Array.isArray(sv.rows)) {
           cRows = sv.rows
             .filter(r => r && (r.g === 'in' || r.g === 'ex'))
@@ -1721,7 +1711,7 @@
       ];
       const fm = v => (isFinite(v) ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : '—');
       const pc = v => (isFinite(v) ? (v * 100).toLocaleString('en', { maximumFractionDigits: 2 }) + '%' : '—');
-      const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const esc = s => Tools.esc(s);
       const catOpts = sel =>
         ['in', 'ex']
           .map(
@@ -1789,7 +1779,7 @@
           ]);
         }
         try {
-          localStorage.setItem(CKEY, JSON.stringify({ rev: $('crev').value, tgt: $('ctgt').value, tax: $('ctax').checked, rows: cRows }));
+          Tools.store.set(CKEY, { rev: $('crev').value, tgt: $('ctgt').value, tax: $('ctax').checked, rows: cRows });
         } catch (e) {}
       }
       const rowOf = el => {
@@ -1865,7 +1855,7 @@
           `獲利率：${pc(s.margin)}`,
         ].join('\n');
         try {
-          navigator.clipboard.writeText(txt);
+          Tools.copy(txt).catch(() => {});
           toast('已複製摘要');
         } catch (e) {}
       };
@@ -2058,15 +2048,7 @@
         return '\ufeff' + rows.map(r => Array.from({ length: w }, (_, i) => cell(r && r[i])).join(',')).join('\r\n');
       }
       /*EXPORT-END*/
-      const saveBlob = (blob, name) => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      };
+      const saveBlob = (blob, name) => Tools.download(blob, name);
       const exportSheet = kind => {
         const d = new Date(),
           ymd = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;

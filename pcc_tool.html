@@ -11,23 +11,11 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%91%3C/text%3E%3C/svg%3E"
     />
-<script> try{const t=localStorage.getItem('tools-theme')||localStorage.getItem('diff-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch(e){} </script>
+<script src="common.js"></script>
     <link rel="stylesheet" href="style.css" />
     <style>
-      .msg {
-        margin: 2px 0 0;
-      }
-      .msg {
-        margin-top: 8px;
-      }
       .btn.hover {
         border-color: var(--pri);
-      }
-      select {
-        font: inherit;
-        font-size: 13px;
-        border: 1px solid var(--bd);
-        border-radius: 6px;
       }
       input[type=text] {
         font: inherit;
@@ -37,12 +25,6 @@
         border-radius: 6px;
         background: var(--card);
         color: var(--fg);
-      }
-      option {
-        background: var(--card);
-      }
-      .panel {
-        display: none;
       }
       .row {
         display: flex;
@@ -63,10 +45,6 @@
       }
       .grow input {
         width: 100%;
-      }
-      .tw {
-        overflow-x: auto;
-        border: 1px solid var(--bd);
       }
       table {
         width: 100%;
@@ -260,7 +238,7 @@
       }
     </style>
   </head>
-  <body>
+  <body data-ui="option select panel msg2 msg8 tw">
     <div class="wrap">
       <header>
         <div>
@@ -415,24 +393,8 @@
     <script>
       const API = 'https://pcc-api.openfun.app/api';
       const $ = id => document.getElementById(id);
-      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const esc = s => Tools.esc(s);
 
-      /* ===== 主題（與小工具集共用） ===== */
-      const THEMES = [['auto','跟隨系統','#ffffff','#2b313c'],['light','淺色','#f5f6f7','#4f729b'],['dark','深色','#232831','#88c0d0'],
-        ['sepia','護眼米黃','#f3efe7','#8c6a43'],['forest','森林綠','#eff2ee','#4f7a62'],['ocean','深海藍','#1b2631','#7fb7cc'],['dracula','紫夜','#252833','#a8a0d6']];
-      function applyTheme(t){
-        if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
-        try { localStorage.setItem('tools-theme', t); } catch(e){}
-        document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-      }
-      THEMES.forEach(([id, name, c1, c2]) => {
-        const b = document.createElement('button');
-        b.className = 'sw'; b.dataset.t = id; b.title = name;
-        b.style.background = `linear-gradient(135deg,${c1} 50%,${c2} 50%)`;
-        b.onclick = () => applyTheme(id);
-        $('themes').appendChild(b);
-      });
-      applyTheme(document.documentElement.dataset.theme || 'auto');
 
       /* ===== 分頁 ===== */
       function showTab(id) {
@@ -474,7 +436,7 @@
       }
 
       async function copy(text) {
-        try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
+        return Tools.copy(text).then(() => true, () => false);
       }
 
       $('uf').addEventListener('submit', async e => {
