@@ -766,7 +766,7 @@
       }
 
       function saveBlob(blob, name) {
-        Tools.download(blob, name);
+        Tools.download(blob, name, undefined, { stamp: false }); // 取回的是原始檔案，維持原檔名
       }
 
       async function fetchFile(id, fallbackName, token) {

@@ -347,7 +347,7 @@
             const r = await run(files[i], o);
             outs.push(r);
             const u = URL.createObjectURL(r.blob);
-            st[i] = { c: 'ok', h: `完成<a href="${u}" download="${esc(r.name)}">下載</a>` };
+            st[i] = { c: 'ok', h: `完成<a href="${u}" download="${esc(Tools.stamp(r.name))}">下載</a>` };
           } catch (e) {
             st[i] = { c: 'err', h: esc(e.message) };
           }

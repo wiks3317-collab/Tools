@@ -2050,11 +2050,10 @@
       /*EXPORT-END*/
       const saveBlob = (blob, name) => Tools.download(blob, name);
       const exportSheet = kind => {
-        const d = new Date(),
-          ymd = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+        const d = new Date();
         const g = buildSheet(cRows, revNet(), n0($('ctgt').value), `${dstr(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`);
-        if (kind === 'csv') saveBlob(new Blob([makeCsv(g)], { type: 'text/csv;charset=utf-8' }), `成本獲利試算_${ymd}.csv`);
-        else saveBlob(makeXlsx(g), `成本獲利試算_${ymd}.xlsx`);
+        if (kind === 'csv') saveBlob(new Blob([makeCsv(g)], { type: 'text/csv;charset=utf-8' }), '成本獲利試算.csv');
+        else saveBlob(makeXlsx(g), '成本獲利試算.xlsx');
         toast('已匯出 ' + kind.toUpperCase());
       };
       $('cxlsx').onclick = () => exportSheet('xlsx');

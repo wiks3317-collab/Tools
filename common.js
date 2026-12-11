@@ -153,13 +153,23 @@
     },
   };
 
-  /* ---- 下載（自動釋放記憶體、清掉檔名中的非法字元） ---- */
-  T.download = (data, name, type) => {
+  /* ---- 檔名加上日期時間碼：報表.pdf → 報表_20261211_153045.pdf（已有時間碼的不重複加；.tar.gz 視為整體副檔名） ---- */
+  T.stamp = (name, d) => {
+    d = d || new Date();
+    const s = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+    name = String(name || 'download');
+    if (/_\d{8}_\d{6}(\.[^.\s]+)*$/.test(name)) return name;
+    const m = name.match(/^(.*?)((?:\.tar)?\.[A-Za-z0-9]{1,8})$/);
+    return m && m[1] ? `${m[1]}_${s}${m[2]}` : `${name}_${s}`;
+  };
+
+  /* ---- 下載：檔名自動加日期時間碼（opts.stamp === false 可關閉）、自動釋放記憶體、清掉檔名中的非法字元 ---- */
+  T.download = (data, name, type, opts) => {
     const blob = data instanceof Blob ? data : new Blob([data], type ? { type } : undefined);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = String(name || 'download').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200) || 'download';
+    a.download = String(opts && opts.stamp === false ? name || 'download' : T.stamp(name)).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200) || 'download';
     a.style.display = 'none';
     document.body.appendChild(a);
     a.click();
