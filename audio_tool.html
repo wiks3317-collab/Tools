@@ -388,7 +388,11 @@
       // 輸出
       // 選用的文字後處理套件延遲載入：沒有使用簡繁轉換／中文同音校正時，不下載相關套件。
       function loadOptionalScript(src, globalName) {
-        return Tools.loadScript(src, { global: globalName }).then(() => true, () => false);
+        const SRI = {
+        'https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/cn2t.js': 'sha384-9JmxkgxoKE5gP14V/eBemUAwCKh8QSb5IFEJje/JNxxh8cn9hKsIs/q5Ho+mfVau',
+        'https://cdn.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js': 'sha384-xVOc29fEvSd2kiehn/G68i0AUsGb67RS3xxFcicOrdV+aizdO11IQHvq0VEMprf/',
+      };
+      return Tools.loadScript(src, { global: globalName, integrity: SRI[src] }).then(() => true, () => false);
       }
       async function ensureTextHelpers() {
         if ($('t2').checked && !window.OpenCC) {

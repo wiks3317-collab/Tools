@@ -318,7 +318,7 @@
       </section>
       <footer>Google Apps Script　·　JSZip　·　僅供內部作業使用</footer>
     </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
     <script>
       const $ = id => document.getElementById(id);
 
@@ -357,7 +357,6 @@
       let busy = false;
       let loadSeq = 0;
 
-      const esc = s => Tools.esc(s);
 
       function setStatus(el, msg, type = '') {
         el.textContent = msg;

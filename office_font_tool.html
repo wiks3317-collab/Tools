@@ -106,7 +106,7 @@
       </section>
       <footer>JSZip　·　僅供內部作業使用</footer>
     </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
     <script>
       const $ = id => document.getElementById(id);
       const NS = {
@@ -119,7 +119,6 @@
         outs = [];
 
       const fmt = n => Tools.fmt.size(n);
-      const esc = s => Tools.esc(s);
       const extOf = f => f.name.split('.').pop().toLowerCase();
       const child = (p, ns, n) => [...p.children].find(c => c.localName === n && c.namespaceURI === ns);
       const insBefore = (p, e, names) => {

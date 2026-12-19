@@ -551,14 +551,13 @@
       </div>
       <p class="note">圖片處理主要在瀏覽器本機執行。AI 去背、HEIC 轉檔（heic2any）及字型資源需連線下載第三方元件；批次打包使用 JSZip。</p>
     </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
     <script>
 (function () {
 const $ = id => document.getElementById(id);
 
       let items = [];
       const fmt = n => Tools.fmt.size(n);
-      const esc = s => Tools.esc(s);
       const isHeic = f => /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name);
       function list() {
         $('fileList').innerHTML = items
@@ -611,7 +610,7 @@ const $ = id => document.getElementById(id);
         Tools.download(blob, name);
       }
       const loadHeic = () =>
-        Tools.loadScript('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js', { global: 'heic2any' }).catch(() => {
+        Tools.loadScript('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js', { global: 'heic2any', integrity: 'sha384-OTofQ0MEeiSgh62havBcemCIK0gqj809wX6UA0uPISNMRnR6NZyCdGzX3SbLrgwL' }).catch(() => {
           throw Error('HEIC 轉換元件載入失敗，請確認網路');
         });
       async function bitmap(f) {

@@ -367,7 +367,7 @@
       <footer>查詢與翻譯結果僅供書寫參考，實際以中華郵政官方資料為準。</footer>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
     <script>
       'use strict';
       /*ENGINE_START*/
@@ -921,7 +921,6 @@ function roadPairsFrom(j){
 
       /* ================= 介面 ================= */
       const $ = id => document.getElementById(id);
-      const esc = s => Tools.esc(s);
       const BASE = 'data/';
       let DB = null,
         MODE = '',

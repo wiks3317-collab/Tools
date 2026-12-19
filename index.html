@@ -52,6 +52,43 @@
       .menu.editing .tool-card .tool {
         border-style: dashed;
       }
+      .tool-search {
+        flex: 1 1 220px;
+        max-width: 420px;
+        margin-right: auto;
+      }
+      .recent-bar {
+        display: none;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 0 0 12px;
+        font-size: 13px;
+      }
+      .recent-bar.on { display: flex; }
+      .recent-bar .recent-label { color: var(--mut); font-weight: 700; }
+      .recent-bar a {
+        padding: 4px 12px;
+        border: 1px solid var(--bd);
+        border-radius: 999px;
+        background: var(--gut);
+        color: var(--fg);
+        text-decoration: none;
+      }
+      .recent-bar a:hover { border-color: var(--pri); }
+      .recent-bar button {
+        background: transparent;
+        color: var(--mut);
+        border-color: transparent;
+        font-size: 12.5px;
+        padding: 4px 8px;
+      }
+      .no-result {
+        display: none;
+        text-align: center;
+        color: var(--mut);
+        padding: 28px 0;
+      }
     </style>
   </head>
   <body class="home" data-ui="option select intext inpass row h2 msg2 msg8">
@@ -66,10 +103,16 @@
         <div class="themes" id="themes">主題：</div>
       </header>
       <div class="tools-bar">
+        <input type="text" id="toolSearch" class="tool-search" placeholder="搜尋工具，例如：pdf、圖片、emoji、測速、地址…" autocomplete="off" aria-label="搜尋工具" />
         <span class="msg" id="emsg"></span><button id="reset" style="display: none">恢復預設順序</button><button id="edit">調整順序</button>
       </div>
+      <div class="recent-bar" id="recentBar">
+        <span class="recent-label">最近使用</span>
+        <span id="recentList" style="display: contents"></span>
+        <button id="clearRecent" type="button">清除</button>
+      </div>
       <nav class="menu">
-        <a class="tool" href="compare_suite.html"
+        <a class="tool" href="compare_suite.html" data-search="compare diff excel csv docx 比對 差異 表格"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24">
               <rect x="3" y="4" width="7.5" height="16" rx="1.5" />
@@ -77,7 +120,7 @@
               <path d="M6 9h2M6 13h2M16.5 9h2M16.5 13h2" /></svg></i
           ><b>文件／表格比對</b><span>左右對照兩份文字或程式檔，也能找出兩份 Excel／CSV 表格新增、刪除、修改的列。</span><small>同一頁切換文件比對與表格比對；支援 txt、md、docx、xlsx、csv</small></a
         >
-        <a class="tool" href="pdf_tool.html"
+        <a class="tool" href="pdf_tool.html" data-search="pdf ocr merge split compress 辨識 合併 拆分 壓縮"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24">
               <path d="M14 3H7.5A1.5 1.5 0 0 0 6 4.5v15A1.5 1.5 0 0 0 7.5 21h9a1.5 1.5 0 0 0 1.5-1.5V7z" />
@@ -85,13 +128,13 @@
           ><b>PDF 工具</b><span>PDF／圖片文字辨識（OCR）與 HTML 報告、合併、拆分、壓縮、解鎖、頁面管理、浮水印與頁碼、圖片互轉、個資遮蔽。</span
           ><small>支援 pdf、圖片、zip</small></a
         >
-        <a class="tool" href="audio_tool.html"
+        <a class="tool" href="audio_tool.html" data-search="audio video transcribe speech subtitle 錄音 逐字稿 字幕 語音 影片"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" /></svg></i
           ><b>語音／影片轉文字</b><span>會議錄音、影片轉成逐字稿，可輸出 txt 與 srt 字幕。</span
           ><small>支援 mp3、m4a、wav、mp4 等</small></a
         >
-        <a class="tool" href="barcode_tool.html"
+        <a class="tool" href="barcode_tool.html" data-search="qr barcode scan generate 條碼 掃描 產生"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24">
               <rect x="4" y="4" width="6" height="6" rx="1" />
@@ -101,7 +144,7 @@
           ><b>QR Code／條碼</b><span>產生與掃描 QR Code、Data Matrix、PDF417、Aztec 等條碼，可批次產生。</span
           ><small>可調格式、大小、白邊、顏色；支援相機掃描</small></a
         >
-        <a class="tool" href="emoji_suite.html"
+        <a class="tool" href="emoji_suite.html" data-search="emoji symbol unicode 表情 符號 圖庫"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="8.5" />
@@ -112,7 +155,7 @@
             emoji，以及運算符號、箭頭、希臘字母、上下標、製表線、注音等特殊符號，點一下就複製，也能組合多個一次複製。</span
           ><small>支援中英文搜尋、Unicode 碼位、最近使用</small></a
         >
-        <a class="tool" href="unit_tool.html"
+        <a class="tool" href="unit_tool.html" data-search="unit convert currency calculator tax 換算 匯率 計算 稅 坪 台斤"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24">
               <rect x="5" y="3.5" width="14" height="17" rx="2" />
@@ -120,19 +163,19 @@
           ><b>換算與計算工具箱</b><span>單位換算與即時匯率，加上日期與時間加減、工時加總、時區與時間戳、民國年、營業稅、折扣、百分比、中文大寫金額，以及成本／營收／獲利率試算。</span
           ><small>含坪、台斤等台灣常用單位；成本項目可自由增減，分內部／外部成本</small></a
         >
-        <a class="tool" href="data_convert.html"
+        <a class="tool" href="data_convert.html" data-search="json csv xml sql excel convert 轉換 格式"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"/><path d="M4 9h16M9 9v11M15 9v11M7 6.5h.01M10 6.5h.01"/></svg></i
           ><b>資料格式轉換工具</b><span>支援 Excel XLSX、CSV、TSV、JSON、NDJSON、XML 互轉，並可產生 SQL INSERT。</span
           ><small>支援工作表選擇、欄位標題、SQL 方言、複製與下載；全程本機處理</small></a
         >
-        <a class="tool" href="codec_tool.html"
+        <a class="tool" href="codec_tool.html" data-search="base64 hex url unicode hash md5 sha 編碼 解碼 雜湊"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24"><path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14" /></svg></i
           ><b>編碼／解碼</b><span>Base64 與檔案互轉，也支援 Hex、URL、Unicode 等常用格式；可計算檔案 MD5／SHA／CRC32 雜湊並比對，或檢查檔案真實類型與文字編碼。</span
           ><small>檔案雜湊比對、副檔名檢查、編碼偵測與轉 UTF-8</small></a
         >
-        <a class="tool" href="image_suite.html"
+        <a class="tool" href="image_suite.html" data-search="image photo compress resize crop background 圖片 照片 壓縮 去背"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24">
               <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
@@ -141,37 +184,37 @@
           ><b>圖片處理與編輯</b><span>整合批次壓縮、轉檔、縮放、批次固定範圍裁切，以及圖片編輯、AI 去背、調色與浮水印。</span
           ><small>同一頁切換批次處理、批次裁切與進階編輯功能</small></a
         >
-        <a class="tool" href="pcc_tool.html"
+        <a class="tool" href="pcc_tool.html" data-search="tender government procurement 標案 政府 採購"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24"><path d="M3.5 9.5 12 4l8.5 5.5M5.5 10v7M9.5 10v7M14.5 10v7M18.5 10v7M3.5 20h17" /></svg></i
           ><b>政府標案查詢</b><span>查詢各機關的招標、決標公告，可用機關名稱查代碼，並依年度統計。</span
           ><small>資料來自政府電子採購網（經 g0v 標案 API），查詢時需連線</small></a
         >
-        <a class="tool" href="office_font_tool.html"
+        <a class="tool" href="office_font_tool.html" data-search="office word excel powerpoint font docx xlsx pptx 字型 字體"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24"><path d="M4 19 9.5 5 15 19M6 14.5h7M17 19l2.5-6.5L22 19M17.8 17h3.4" /></svg></i
           ><b>Office 字型批次修改</b><span>把 Word、Excel、PowerPoint 檔案整份文件的字型與字體大小，一次改成指定的設定，可批次處理多個檔案。</span
           ><small>支援 docx、xlsx、pptx；可統一大小或依比例縮放</small></a
         >
-        <a class="tool" href="code_formatter.html"
+        <a class="tool" href="code_formatter.html" data-search="code format prettier beautify 程式碼 格式化 排版"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24"><path d="M9 4H8a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h1M15 4h1a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-1" /></svg></i
           ><b>程式碼美化與排版</b><span>統一縮排與格式，格式化前後逐行對照，並檢查語法錯誤的行號與欄位。</span
           ><small>支援 HTML、JS／TS、CSS、JSON、Python、Java、C／C++、C#、SQL 等</small></a
         >
-        <a class="tool" href="speed_tool.html"
+        <a class="tool" href="speed_tool.html" data-search="speed test network ping latency 測速 網路 延遲"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0M12 16l4-5M7 19.5h10" /></svg></i
           ><b>網路測速</b><span>下載／上傳速度即時顯示，可自選封包大小；測各大網站連線延遲，並顯示本機 IP 與地區。</span
           ><small>含延遲監測、緩衝膨脹檢測與歷史紀錄</small></a
         >
-        <a class="tool" href="drive_tool.html"
+        <a class="tool" href="drive_tool.html" data-search="drive upload share file transfer 上傳 分享 傳檔 快傳"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24"><path d="M7 18.5h9.5a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.5 9.3 4.6 4.6 0 0 0 7 18.5zM12 16v-5M9.8 13l2.2-2.2 2.2 2.2" /></svg></i
           ><b>雲端硬碟快傳站</b><span>多檔與整個資料夾上傳到雲端暫存，可建立子資料夾、搜尋排序、勾選批次下載或刪除，檔案保留 72 小時後自動清理。</span
           ><small>需輸入存取金鑰；檔案會上傳到 Google Apps Script 雲端硬碟</small></a
         >
-        <a class="tool" href="zip_tool.html"
+        <a class="tool" href="zip_tool.html" data-search="zip postal address translate 郵遞區號 地址 翻譯"
           ><i class="ico" aria-hidden="true"
             ><svg viewBox="0 0 24 24">
               <rect x="3.5" y="5.5" width="17" height="13" rx="1.5" />
@@ -180,6 +223,7 @@
           ><small>中文、英文地址都能輸入；3+3 資料依縣市延遲載入</small></a
         >
       </nav>
+      <p class="no-result" id="noResult">找不到符合的工具，換個關鍵字試試。</p>
     </div>
     <script>
       const $ = id => document.getElementById(id);
@@ -288,6 +332,60 @@
           if (drag) drag.classList.remove('drag');
           drag = null;
         });
+
+        /* ===== 搜尋過濾 ===== */
+        const searchInput = $('toolSearch');
+        const applySearch = () => {
+          const terms = searchInput.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+          let visible = 0;
+          [...nav.children].forEach(card => {
+            const a = card.querySelector('a.tool');
+            const hay = ((a?.dataset.search || '') + ' ' + (a?.textContent || '') + ' ' + hrefOf(card)).toLowerCase();
+            const show = !terms.length || terms.every(t => hay.includes(t));
+            card.style.display = show ? '' : 'none';
+            if (show) visible++;
+          });
+          $('noResult').style.display = visible ? 'none' : 'block';
+        };
+        searchInput.addEventListener('input', applySearch);
+
+        /* ===== 最近使用（最多 5 個，存 localStorage） ===== */
+        const RECENT_KEY = 'tools-recent';
+        const titleOf = href => {
+          const a = links.find(x => x.getAttribute('href') === href);
+          return a ? a.querySelector('b')?.textContent || href : href;
+        };
+        const getRecent = () => {
+          try {
+            const v = Tools.store.get(RECENT_KEY, []);
+            return Array.isArray(v) ? v.filter(h => def.includes(h)) : [];
+          } catch (e) { return []; }
+        };
+        const renderRecent = () => {
+          const list = getRecent();
+          $('recentBar').classList.toggle('on', list.length > 0);
+          $('recentList').innerHTML = '';
+          list.forEach(href => {
+            const a = document.createElement('a');
+            a.href = href;
+            a.textContent = titleOf(href);
+            $('recentList').appendChild(a);
+          });
+        };
+        nav.addEventListener('click', e => {
+          if (edit) return;
+          const a = e.target.closest('a.tool');
+          if (!a) return;
+          const href = a.getAttribute('href');
+          try {
+            Tools.store.set(RECENT_KEY, [href, ...getRecent().filter(h => h !== href)].slice(0, 5));
+          } catch (err) {}
+        });
+        $('clearRecent').onclick = () => {
+          try { Tools.store.remove(RECENT_KEY); } catch (e) {}
+          renderRecent();
+        };
+        renderRecent();
       })();
     </script>
   </body>

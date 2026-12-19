@@ -1711,7 +1711,6 @@
       ];
       const fm = v => (isFinite(v) ? v.toLocaleString('en', { maximumFractionDigits: 2 }) : '—');
       const pc = v => (isFinite(v) ? (v * 100).toLocaleString('en', { maximumFractionDigits: 2 }) + '%' : '—');
-      const esc = s => Tools.esc(s);
       const catOpts = sel =>
         ['in', 'ex']
           .map(

@@ -135,6 +135,7 @@
   /* ---- 跳脫 HTML ---- */
   const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   T.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ENT[c]);
+  global.esc = T.esc; /* 全域別名：各頁直接用 esc()，不需再各自定義 */
 
   /* ---- 格式化 ---- */
   T.fmt = {
@@ -245,6 +246,7 @@
         const s = document.createElement('script');
         s.src = src;
         s.async = true;
+        if (opts.integrity) { s.integrity = opts.integrity; s.crossOrigin = 'anonymous'; }
         let timer = 0;
         const fail = msg => { clearTimeout(timer); scripts.delete(src); s.remove(); rej(new Error(msg)); };
         timer = setTimeout(() => fail('載入逾時：' + (g || src) + '，請確認網路連線'), opts.timeout || 30000);

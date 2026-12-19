@@ -450,12 +450,15 @@
     <script>
       (function () {
       function loadOptionalScript(src, globalName) {
-        return Tools.loadScript(src, { global: globalName });
+        const SRI = {
+          [MAMMOTH_URL]: 'sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz',
+          [XLSX_URL]: 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw',
+        };
+        return Tools.loadScript(src, { global: globalName, integrity: SRI[src] });
       }
       const MAMMOTH_URL = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
       const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
       const $ = id => document.getElementById(id);
-      const esc = s => Tools.esc(s);
       const EXT = 'txt,md,js,c,docx,h,cpp,py,java,ts,html,css,json,xml,yml,yaml,csv,sh,sql,log,ini,php,go,rs,rb,kt,swift,cs'.split(',');
       const F = { A: null, B: null };
 
@@ -845,7 +848,6 @@
         ST = { add: '新增', del: '刪除', mod: '修改', same: '相同' };
       let LAST = null,
         selKeys = new Set();
-      const esc = s => Tools.esc(s);
       function parseText(t) {
         t = t.replace(/^\uFEFF/, '');
         // Count possible delimiters outside quoted fields in the first logical record.
