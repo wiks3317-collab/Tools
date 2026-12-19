@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Syntax / local links / duplicate ids
+        run: |
+          cat > /tmp/check.js <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+          const vm = require('vm');
+          let errors = 0;
+          const fail = msg => { console.error('✗ ' + msg); errors++; };
+
+          function walk(dir) {
+            return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
+              if (e.name === '.git' || e.name === 'node_modules') return [];
+              const p = path.join(dir, e.name);
+              return e.isDirectory() ? walk(p) : [p];
+            });
+          }
+          const files = walk('.');
+          const jsFiles = files.filter(f => f.endsWith('.js'));
+          const htmlFiles = files.filter(f => f.endsWith('.html'));
+
+          function checkSyntax(code, label) {
+            // 先以 classic script 解析；含 import/export 的改以 module 解析
+            try { new vm.Script(code, { filename: label }); return; }
+            catch (e1) {
+              try { new vm.SourceTextModule(code, { identifier: label }); return; }
+              catch (e2) { fail(label + ': ' + (e1.message || e2.message)); }
+            }
+          }
+
+          // (a) 所有 .js 語法
+          for (const f of jsFiles) checkSyntax(fs.readFileSync(f, 'utf8'), f);
+
+          for (const f of htmlFiles) {
+            const html = fs.readFileSync(f, 'utf8');
+            // (a) inline script 語法（跳過 importmap；text/plain 是內嵌 worker 原始碼，一併檢查）
+            for (const m of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+              const attrs = m[1], code = m[2];
+              if (/\bsrc=/.test(attrs)) continue;
+              const type = (attrs.match(/type="([^"]+)"/) || [])[1] || '';
+              if (type && !['text/javascript', 'module', 'text/plain'].includes(type)) continue;
+              if (code.trim()) checkSyntax(code, f + ' (inline script)');
+            }
+            // (b) 本地連結存在
+            for (const m of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+              let url = m[1].trim();
+              if (!url || url.includes('${') || url.startsWith('#') || /^(https?:|data:|mailto:|tel:|javascript:)/i.test(url)) continue;
+              url = url.split(/[?#]/)[0];
+              if (!url) continue;
+              const target = path.normalize(path.join(path.dirname(f), decodeURIComponent(url)));
+              if (!fs.existsSync(target)) fail(f + ': broken local link -> ' + m[1]);
+            }
+            // (c) 重複 id（忽略 JS 模板字面值裡的 ${...}）
+            const ids = [...html.matchAll(/\bid="([^"$]+)"/g)].map(m => m[1]);
+            const seen = new Set(), dup = new Set();
+            for (const id of ids) (seen.has(id) ? dup : seen).add(id);
+            for (const id of dup) fail(f + ': duplicate id "' + id + '"');
+          }
+
+          console.log(`checked ${jsFiles.length} js files, ${htmlFiles.length} html files`);
+          if (errors) { console.error(errors + ' error(s)'); process.exit(1); }
+          console.log('all checks passed');
+          EOF
+          node --experimental-vm-modules /tmp/check.js
