@@ -4,7 +4,7 @@
    - 版本固定 CDN（jsdelivr/cdnjs/unpkg/esm.sh）：cache-first runtime cache，離線也能用已載過的工具。
    - 其他跨來源（測速、標案、匯率、雲端硬碟 API 等即時資料）：不快取，直接連網。
    改版時 bump VERSION，舊快取會在 activate 時清掉。 */
-const VERSION = '20261220a';
+const VERSION = '20261220b';
 const SHELL_CACHE = 'tools-shell-' + VERSION;
 const CDN_CACHE = 'tools-cdn-' + VERSION;
 const PAGES = [

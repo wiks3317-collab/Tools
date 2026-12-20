@@ -400,6 +400,26 @@ button:hover {
 #toast.on {
   opacity: 0.92;
 }
+/* ===== 統一設計代幣（與 trip-planner / stock / game 同名） =====
+   本站原有短名（--card/--fg/--mut/--bd/--gut/--pri/--prifg）保留，
+   以下以 var() 映射到統一名稱，主題切換時自動跟隨。 */
+:root {
+  --card-bg: var(--card);
+  --text: var(--fg);
+  --text-muted: var(--mut);
+  --border: var(--bd);
+  --surface-muted: var(--gut);
+  --primary: var(--pri);
+  --on-primary: var(--prifg);
+  --accent: var(--pri);
+  --danger: #b94a3f;
+  --font-body: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-heading: var(--font-body);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+}
+
 /* ===== Nordic layer：北歐簡約共用樣式 ===== */
 :root {
   --maxw: 1200px;
