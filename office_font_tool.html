@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Office 字型批次修改</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="批次更換 Word、Excel、PowerPoint 整份文件的字型與大小。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Office 字型批次修改｜小工具集" />
+    <meta property="og:description" content="批次更換 Word、Excel、PowerPoint 整份文件的字型與大小。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/office_font_tool.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdnjs.cloudflare.com; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -11,8 +22,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A4%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
-    <link rel="stylesheet" href="style.css" />
+<script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>
       .opt {
         gap: 16px;
@@ -108,7 +119,6 @@
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
     <script>
-      const $ = id => document.getElementById(id);
       const NS = {
         w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
         a: 'http://schemas.openxmlformats.org/drawingml/2006/main',

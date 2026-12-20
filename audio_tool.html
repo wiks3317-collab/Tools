@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>語音／影片轉文字</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="會議錄音、影片轉成逐字稿，可輸出 txt 與 srt 字幕。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="語音／影片轉文字｜小工具集" />
+    <meta property="og:description" content="會議錄音、影片轉成逐字稿，可輸出 txt 與 srt 字幕。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/audio_tool.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -11,8 +22,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%99%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
-    <link rel="stylesheet" href="style.css" />
+<script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>
       input[type='text'], input[type='password'] {
         width: 100%;
@@ -193,7 +204,6 @@
       };
     </script>
     <script>
-      const $ = id => document.getElementById(id);
 
       let file = null,
         segs = [],

@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>QR Code／條碼工具</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="產生與掃描 QR Code、Data Matrix、PDF417、Aztec 等條碼，可批次產生。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="QR Code／條碼工具｜小工具集" />
+    <meta property="og:description" content="產生與掃描 QR Code、Data Matrix、PDF417、Aztec 等條碼，可批次產生。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/barcode_tool.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -11,8 +22,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%96%A6%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
-    <link rel="stylesheet" href="style.css" />
+<script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>
       input[type='text'], input[type='password'] {
         width: 100%;
@@ -206,7 +217,6 @@
     <script src="https://cdn.jsdelivr.net/npm/bwip-js@4.11.4/dist/bwip-js-min.js" integrity="sha384-e1VuyRoRLeveqki66un7qGArmRgF0MWKljJjRgwfnTp54glS4QO3T0piWBbSFyfO" crossorigin="anonymous" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js" integrity="sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB" crossorigin="anonymous" defer></script>
     <script>
-      const $ = id => document.getElementById(id);
 
       document.querySelectorAll('.tabs button').forEach(
         b =>
@@ -366,6 +376,12 @@
         $('vid').style.display = 'none';
         $('cam').textContent = '開啟相機掃描';
       }
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && stream) {
+          camOff();
+          $('smsg').textContent = '已切到背景，相機掃描已停止；回來後請重新開啟。';
+        }
+      });
       $('cam').onclick = async () => {
         if (stream) return camOff();
         try {

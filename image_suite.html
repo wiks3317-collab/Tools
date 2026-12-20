@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>圖片處理與編輯</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="批次壓縮、轉檔、縮放、裁切，圖片編輯、AI 去背、調色與浮水印。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="圖片處理與編輯｜小工具集" />
+    <meta property="og:description" content="批次壓縮、轉檔、縮放、裁切，圖片編輯、AI 去背、調色與浮水印。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/image_suite.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://huggingface.co https://*.huggingface.co https://*.hf.co; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -11,7 +22,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%96%BC%EF%B8%8F%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
+<script src="common.js?v=20261220a"></script>
     <script type="importmap">
       {
         "imports": {
@@ -20,7 +31,7 @@
         }
       }
     </script>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>
 @media (max-width:600px){.themes{width:100%;justify-content:flex-start}.tabs button{flex:1 1 100%;text-align:left}}
 :where(#pane-batch) .msg{
@@ -554,7 +565,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
     <script>
 (function () {
-const $ = id => document.getElementById(id);
 
       let items = [];
       const fmt = n => Tools.fmt.size(n);
@@ -792,7 +802,6 @@ const $ = id => document.getElementById(id);
     </script>
     <script>
 (function () {
-const $ = id => document.getElementById(id);
       const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
       const mk = (w, h) => {
         const c = document.createElement('canvas');

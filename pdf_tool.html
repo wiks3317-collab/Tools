@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>PDF 工具</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="PDF OCR 辨識、合併、拆分、壓縮、解鎖、浮水印、圖片互轉與個資遮蔽。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="PDF 工具｜小工具集" />
+    <meta property="og:description" content="PDF OCR 辨識、合併、拆分、壓縮、解鎖、浮水印、圖片互轉與個資遮蔽。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/pdf_tool.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdnjs.cloudflare.com; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -11,8 +22,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%84%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
-    <link rel="stylesheet" href="style.css" />
+<script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>
 :where(#pdfApp) .msg{
         margin: 2px 0 0;
@@ -597,11 +608,28 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
-    <script>
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    <!-- pdf.js 4.x 起只提供 ESM；用 importmap 固定版本並附 SRI（支援的瀏覽器會驗證完整性） -->
+    <script type="importmap">
+      {
+        "imports": { "pdfjs-dist": "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs" },
+        "integrity": { "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs": "sha384-+0ti2moQlmLN7WZHE2RHIf5lV8hHxhxEalN0il3YZceG26fUPyOkR0hp9daxk1i7" }
+      }
+    </script>
+    <script type="module">
+      import * as pdfjsLib from 'pdfjs-dist';
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
+      window.pdfjsLib = pdfjsLib;
+      window.dispatchEvent(new Event('pdfjs-ready'));
     </script>
     <script>
+      // pdf.js 以 ESM 非同步載入；使用前先等它就緒（最多等 15 秒）
+      window.ensurePdfJs = () =>
+        window.pdfjsLib
+          ? Promise.resolve(window.pdfjsLib)
+          : new Promise((res, rej) => {
+              const t = setTimeout(() => rej(new Error('PDF.js 元件載入失敗，請確認網路連線後重新整理')), 15000);
+              window.addEventListener('pdfjs-ready', () => { clearTimeout(t); res(window.pdfjsLib); }, { once: true });
+            });
       // Optional heavy libraries are fetched only when their feature is used.
       function loadOptionalScript(src, globalName) {
         const SRI = {
@@ -623,7 +651,6 @@
       let resultBlob = null;
       let resultFilename = '';
 
-      const $ = id => document.getElementById(id);
 
       const fileInput = document.getElementById('fileInput');
       const dropZone = document.getElementById('dropZone');
@@ -692,7 +719,7 @@
       // for the normal OCR pipeline.
       async function expandPdf(file, prefix) {
         const buf = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        await ensurePdfJs(); const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
         try {
           const total = pdf.numPages;
           if (
@@ -1434,7 +1461,7 @@ ${imageSections}
           }
         });
       async function rasterToPdf(file, pw, scale, q, prog) {
-        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), password: pw || undefined }).promise;
+        await ensurePdfJs(); const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), password: pw || undefined }).promise;
         const out = await PDFLib.PDFDocument.create();
         for (let i = 1; i <= pdf.numPages; i++) {
           const pg = await pdf.getPage(i),
@@ -1595,7 +1622,7 @@ ${imageSections}
         pgRender();
         $('pgInfo').textContent = f.name + '（' + fmt(f.size) + '）讀取中...';
         try {
-          const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+          await ensurePdfJs(); const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
           pg = Array.from({ length: pdf.numPages }, (_, i) => ({ i, rot: 0, del: false }));
           pgRender();
           $('pgInfo').textContent = f.name + '（' + fmt(f.size) + '，' + pdf.numPages + ' 頁）';
@@ -1666,7 +1693,7 @@ ${imageSections}
       });
       async function getPdfPageCount(file) {
         if (window.pdfjsLib) {
-          const task = pdfjsLib.getDocument({ data: await file.arrayBuffer() });
+          await ensurePdfJs(); const task = pdfjsLib.getDocument({ data: await file.arrayBuffer() });
           try { const doc = await task.promise; const n = doc.numPages; await doc.destroy(); return n; }
           catch (e) { try { await task.destroy(); } catch (_) {} throw e; }
         }
@@ -1795,7 +1822,7 @@ ${imageSections}
       let pi;
       pick('piIn', 'piInfo', 'piGo', f => (pi = f));
       $('piGo').onclick = busy($('piGo'), $('piMsg'), async () => {
-        const pdf = await pdfjsLib.getDocument({ data: await pi.arrayBuffer(), password: $('piPw').value || undefined }).promise,
+        await ensurePdfJs(); const pdf = await pdfjsLib.getDocument({ data: await pi.arrayBuffer(), password: $('piPw').value || undefined }).promise,
           n = pdf.numPages;
         const idx = $('piRange').value.trim() ? parseR($('piRange').value, n).flatMap(x => x.idx) : Array.from({ length: n }, (_, i) => i);
         const png = $('piFmt').value === 'png',
@@ -1857,7 +1884,7 @@ ${imageSections}
         view = $('view'),
         ctx = view.getContext('2d');
       if (window.pdfjsLib)
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
       const MAX_FILE_BYTES = 100 * 1024 * 1024,
         MAX_PDF_PAGES = 200;
       function pdfWorkerRequest(message, onProgress) {
@@ -2050,9 +2077,9 @@ ${imageSections}
         setStatus('讀取檔案中…');
         try {
           if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-            if (!window.pdfjsLib) throw Error('PDF.js 元件載入失敗，請確認網路連線後重新整理');
+            await ensurePdfJs();
             kind = 'pdf';
-            pdfDoc = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+            await ensurePdfJs(); pdfDoc = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
             pageCount = pdfDoc.numPages;
             if (pageCount > MAX_PDF_PAGES) throw Error(`PDF 超過 ${MAX_PDF_PAGES} 頁上限，請先分割檔案`);
             $('pdfNav').hidden = false;

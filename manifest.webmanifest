@@ -1,0 +1,15 @@
+{
+  "name": "小工具集",
+  "short_name": "小工具集",
+  "description": "18 個日常小工具，開瀏覽器就能用，不用安裝任何東西。",
+  "lang": "zh-Hant",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#2b313c",
+  "background_color": "#2b313c",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

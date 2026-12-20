@@ -4,12 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>小工具集</title>
-    <meta name="description" content="15 個日常小工具集合在一個網站：PDF、圖片處理、QR Code、文件比對、編碼解碼、Emoji 圖庫等，開瀏覽器就能用，不用安裝。" />
+    <meta name="description" content="18 個日常小工具集合在一個網站：PDF、圖片處理、QR Code、文件比對、編碼解碼、Emoji 圖庫等，開瀏覽器就能用，不用安裝。" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="小工具集" />
-    <meta property="og:description" content="15 個日常小工具，開瀏覽器就能用，不用安裝任何東西。" />
+    <meta property="og:description" content="18 個日常小工具，開瀏覽器就能用，不用安裝任何東西。" />
     <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/" />
     <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -17,8 +21,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%B0%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
-    <link rel="stylesheet" href="style.css" />
+<script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>
       input[type='text'], input[type='password'] {
         width: 100%;
@@ -228,11 +232,28 @@
           ><b>郵遞區號查詢與地址翻譯</b><span>輸入地址查 3+3 郵遞區號，並自動產生中英對照；也能用縣市、鄉鎮市區、路街逐層選擇，找出門牌落在哪一個區段。</span
           ><small>中文、英文地址都能輸入；3+3 資料依縣市延遲載入</small></a
         >
+        <a class="tool" href="password_tool.html" data-search="password generate secure random 密碼 產生 隨機"
+          ><i class="ico" aria-hidden="true"
+            ><svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="4.5" /><path d="M11.5 10.5 20 2M16.5 5.5l3 3M13.5 8.5l2.5 2.5" /></svg></i
+          ><b>安全密碼產生器</b><span>用加密亂數產生高強度密碼，可自訂長度與字元集，排除易混淆字元。</span
+          ><small>本機產生，不上傳、不儲存；附強度估計</small></a
+        >
+        <a class="tool" href="id_tool.html" data-search="id vat taiwan checksum 身分證 統一編號 統編 驗證 檢查碼"
+          ><i class="ico" aria-hidden="true"
+            ><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="11" r="2" /><path d="M5.5 17c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14.5 9.5h4M14.5 13h4" /></svg></i
+          ><b>台灣證件號碼驗證</b><span>驗證身分證字號與統一編號的檢查碼格式是否正確。</span
+          ><small>只驗格式不查個資，全程本機運算</small></a
+        >
+        <a class="tool" href="text_tool.html" data-search="text count convert simplified traditional fullwidth dedupe sort 字數 繁簡 全半形 去重 排序"
+          ><i class="ico" aria-hidden="true"
+            ><svg viewBox="0 0 24 24"><path d="M5 6h14M5 10h14M5 14h9M5 18h11" /></svg></i
+          ><b>文字處理工具</b><span>字數統計、繁簡轉換、全半形互轉、去重複行與行排序。</span
+          ><small>OpenCC 繁簡轉換；全程本機處理</small></a
+        >
       </nav>
       <p class="no-result" id="noResult">找不到符合的工具，換個關鍵字試試。</p>
     </div>
     <script>
-      const $ = id => document.getElementById(id);
 
       (function () {
         const nav = document.querySelector('.menu'),
@@ -354,6 +375,20 @@
           $('noResult').style.display = visible ? 'none' : 'block';
         };
         searchInput.addEventListener('input', applySearch);
+        // 404 頁帶 ?q= 進來時預填搜尋
+        const q0 = new URLSearchParams(location.search).get('q');
+        if (q0) { searchInput.value = q0; applySearch(); }
+        document.addEventListener('keydown', e => {
+          const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+          if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+            e.preventDefault();
+            searchInput.focus();
+            searchInput.select();
+          } else if (e.key === 'Enter' && document.activeElement === searchInput) {
+            const first = [...nav.children].find(c => c.style.display !== 'none')?.querySelector('a.tool');
+            if (first) location.href = first.getAttribute('href');
+          }
+        });
 
         /* ===== 最近使用（最多 5 個，存 localStorage） ===== */
         const RECENT_KEY = 'tools-recent';

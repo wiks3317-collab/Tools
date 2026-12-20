@@ -31,9 +31,10 @@
     }
   }
 
+  const TARGET_ORIGIN = location.origin && location.origin !== 'null' ? location.origin : '*';
   function postTheme(frame, theme) {
     try {
-      frame.contentWindow.postMessage({ type: 'tools-theme', theme }, '*');
+      frame.contentWindow.postMessage({ type: 'tools-theme', theme }, TARGET_ORIGIN);
     } catch (e) {}
   }
 
@@ -45,7 +46,11 @@
         localStorage.setItem(KEY, theme);
       } catch (e) {}
     }
-    document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.t === theme));
+    document.querySelectorAll('.sw').forEach(b => {
+      const on = b.dataset.t === theme;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
     if (broadcast) frames().forEach(f => postTheme(f, theme));
   }
 
@@ -57,7 +62,8 @@
       b.className = 'sw';
       b.dataset.t = id;
       b.title = name;
-      b.setAttribute('aria-label', name);
+      b.setAttribute('aria-label', '主題：' + name);
+      b.setAttribute('aria-pressed', 'false');
       b.style.background = `linear-gradient(135deg,${c1} 50%,${c2} 50%)`;
       b.onclick = () => applyTheme(id);
       box.appendChild(b);
@@ -76,6 +82,54 @@
         document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + b.dataset.pane));
       })
     );
+    initTabSemantics();
+  }
+
+  /* 分頁語意統一：靜態 .tabs（data-pane/data-p/data-t）補 tablist/tab/tabpanel；
+     所有 .tabs 按鈕（含動態分類頁籤）支援 ←/→/Home/End 方向鍵切換。 */
+  function initTabSemantics() {
+    document.querySelectorAll('.tabs').forEach(box => {
+      const btns = [...box.querySelectorAll('button')];
+      if (!btns.length) return;
+      if (btns.some(b => b.dataset.pane || b.dataset.p || b.dataset.t)) {
+        if (!box.getAttribute('role')) box.setAttribute('role', 'tablist');
+        btns.forEach(b => {
+          if (!b.getAttribute('role')) b.setAttribute('role', 'tab');
+          if (!b.hasAttribute('aria-selected')) b.setAttribute('aria-selected', String(b.classList.contains('on')));
+          const paneId = b.dataset.pane ? 'pane-' + b.dataset.pane : b.dataset.p || (b.dataset.t ? 'p-' + b.dataset.t : '');
+          const pane = paneId && document.getElementById(paneId);
+          if (pane) {
+            if (!pane.getAttribute('role')) pane.setAttribute('role', 'tabpanel');
+            if (!b.id) b.id = 'tab-' + paneId;
+            b.setAttribute('aria-controls', paneId);
+            pane.setAttribute('aria-labelledby', b.id);
+          }
+        });
+      }
+    });
+    document.addEventListener('keydown', e => {
+      const b = e.target.closest && e.target.closest('.tabs button');
+      if (!b || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      const btns = [...b.closest('.tabs').querySelectorAll('button:not([disabled])')];
+      const i = btns.indexOf(b);
+      if (i < 0 || btns.length < 2) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? btns[0] : e.key === 'End' ? btns[btns.length - 1]
+        : btns[(i + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length];
+      next.focus();
+      next.click();
+    });
+  }
+
+  /* 狀態訊息 live region + 圖示按鈕 aria-label（補齊各頁遺漏） */
+  function initA11y() {
+    document.querySelectorAll('.msg, .status, #status, [id$="msg"]').forEach(el => {
+      if (!el.getAttribute('role')) el.setAttribute('role', 'status');
+      if (!el.hasAttribute('aria-live')) el.setAttribute('aria-live', 'polite');
+    });
+    document.querySelectorAll('button[title]').forEach(b => {
+      if (!b.getAttribute('aria-label') && b.textContent.trim().length <= 2) b.setAttribute('aria-label', b.title);
+    });
   }
 
   function initEmbedded() {
@@ -85,7 +139,7 @@
       if (heightFrame) return;
       heightFrame = requestAnimationFrame(() => {
         heightFrame = 0;
-        window.parent.postMessage({ type: 'tools-iframe-height', height: Math.ceil(document.body.scrollHeight) }, '*');
+        window.parent.postMessage({ type: 'tools-iframe-height', height: Math.ceil(document.body.scrollHeight) }, TARGET_ORIGIN);
       });
     };
     if (typeof ResizeObserver === 'function') new ResizeObserver(sendHeight).observe(document.body);
@@ -97,6 +151,7 @@
   applyTheme(storedTheme(), { save: false, broadcast: false });
 
   window.addEventListener('message', e => {
+    if (TARGET_ORIGIN !== '*' && e.origin !== TARGET_ORIGIN) return;
     const d = e.data;
     if (!d || typeof d !== 'object') return;
     if (d.type === 'tools-theme' && embedded && e.source === window.parent && isTheme(d.theme)) {
@@ -120,6 +175,7 @@
     buildSwatches();
     applyTheme(storedTheme(), { save: false, broadcast: false });
     initPaneTabs();
+    initA11y();
     if (embedded) initEmbedded();
   });
 })();
@@ -136,6 +192,14 @@
   const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   T.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ENT[c]);
   global.esc = T.esc; /* 全域別名：各頁直接用 esc()，不需再各自定義 */
+  if (!global.$) global.$ = id => document.getElementById(id); /* 全域 $：各頁不需再各自定義 */
+
+  /* PWA：註冊 Service Worker（僅 http/https；file:// 跳過）。更新策略見 sw.js（network-first，不卡舊版）。 */
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
 
   /* ---- 格式化 ---- */
   T.fmt = {

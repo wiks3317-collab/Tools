@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>雲端硬碟快傳站</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="多檔與資料夾上傳到雲端暫存，檔案保留 72 小時後自動清理。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="雲端硬碟快傳站｜小工具集" />
+    <meta property="og:description" content="多檔與資料夾上傳到雲端暫存，檔案保留 72 小時後自動清理。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/drive_tool.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdnjs.cloudflare.com https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -11,8 +22,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%98%81%EF%B8%8F%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
-    <link rel="stylesheet" href="style.css" />
+<script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>
       input[type='text'], input[type='password'], input[type='search'] {
         font: inherit;
@@ -233,7 +244,7 @@
             </div>
           </div>
           <div class="row" style="justify-content: space-between">
-            <label class="remember"><input id="rememberToken" type="checkbox" checked />記在此裝置瀏覽器</label>
+            <label class="remember"><input id="rememberToken" type="checkbox" />記在此裝置瀏覽器（金鑰會明文存在此瀏覽器，共用電腦請勿勾選）</label>
             <button id="refreshBtn" type="button">重新整理列表</button>
           </div>
         </div>
@@ -320,12 +331,11 @@
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
     <script>
-      const $ = id => document.getElementById(id);
 
       const API_URL = 'https://script.google.com/macros/s/AKfycbymiVxR4ZBFdoLmN4xgRzRmkc0En5njWtjJZu6I-Mf0_bWTEHCVbVrLAg1qfaeMExxn_w/exec';
       const MAX_UPLOAD_MB = 100;
-      // 設為 true：從網址 ?token= 讀入金鑰後，會把它從網址列移除（書籤裡的網址不受影響）
-      const STRIP_TOKEN_FROM_URL = false;
+      // 從網址讀入金鑰後一律從網址列移除，避免留在瀏覽器歷史；建議用 #token=（fragment 不會送到伺服器），舊 ?token= 仍相容讀取
+      const STRIP_TOKEN_FROM_URL = true;
       const LOW_HOURS = 6;
       const SKIP_NAMES = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i;
       const KEY = { token: 'gas_drive_bridge_token', remember: 'gas_drive_bridge_remember' };
@@ -406,14 +416,17 @@
 
       function applyUrlToken() {
         const params = new URLSearchParams(location.search);
-        const t = params.get('token');
+        const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+        const t = hashParams.get('token') || params.get('token');
         if (!t) return false;
         $('accessToken').value = t.trim();
         saveToken();
         if (STRIP_TOKEN_FROM_URL && history.replaceState) {
           params.delete('token');
+          hashParams.delete('token');
           const q = params.toString();
-          history.replaceState({}, document.title, location.pathname + (q ? '?' + q : '') + location.hash);
+          const h = hashParams.toString();
+          history.replaceState({}, document.title, location.pathname + (q ? '?' + q : '') + (h ? '#' + h : ''));
         }
         return true;
       }

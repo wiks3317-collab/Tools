@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>文字處理工具</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="字數統計、繁簡轉換、全半形互轉、去重複行與排序，全程本機處理。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="文字處理工具｜小工具集" />
+    <meta property="og:description" content="字數統計、繁簡轉換、全半形互轉、去重複行與排序，全程本機處理。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/text_tool.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdn.jsdelivr.net; form-action 'none'; base-uri 'self'" />
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%9D%3C/text%3E%3C/svg%3E" />
+    <script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
+    <style>
+      textarea { width: 100%; height: 180px; resize: vertical; font-size: 15px; line-height: 1.6; }
+      .opt { gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+      .stats { display: flex; gap: 18px; flex-wrap: wrap; margin: 10px 0; font-size: 14px; }
+      .stats b { font-size: 18px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <a class="back" href="index.html">← 返回小工具集首頁</a>
+          <h1>文字處理工具</h1>
+          <p class="tagline">字數統計、繁簡轉換、全半形互轉、去重複行與排序。文字全程在本機處理；繁簡轉換首次使用時會載入 OpenCC 字典。</p>
+        </div>
+        <div class="themes" id="themes">主題：</div>
+      </header>
+      <section>
+        <h2><span class="num">1</span>輸入文字</h2>
+        <label class="hint" for="input">原始文字</label>
+        <textarea id="input" placeholder="貼上要處理的文字…"></textarea>
+        <div class="stats" id="stats" role="status" aria-live="polite"></div>
+        <div class="row opt" role="group" aria-label="處理方式">
+          <button data-op="s2t">簡體 → 繁體（台灣）</button>
+          <button data-op="t2s">繁體 → 簡體</button>
+          <button data-op="toHalf">全形 → 半形</button>
+          <button data-op="toFull">半形 → 全形</button>
+          <button data-op="dedupe">去重複行</button>
+          <button data-op="sortAsc">行排序 A→Z</button>
+          <button data-op="sortDesc">行排序 Z→A</button>
+          <button data-op="noBlank">去空白行</button>
+          <button data-op="trimLines">每行去頭尾空白</button>
+        </div>
+        <span class="msg" id="msg"></span>
+      </section>
+      <section>
+        <h2><span class="num">2</span>處理結果</h2>
+        <label class="hint" for="output">結果（可直接編輯）</label>
+        <textarea id="output" placeholder="處理結果會出現在這裡…"></textarea>
+        <div class="row">
+          <button class="pri" id="copyOut">複製結果</button>
+          <button id="downloadOut">下載 .txt</button>
+          <button id="useAsInput">結果當輸入繼續處理</button>
+        </div>
+      </section>
+      <footer>OpenCC 繁簡轉換　·　僅供內部作業使用</footer>
+    </div>
+    <script>
+      /*PURE-START*/
+      function textStats(s) {
+        const lines = s === '' ? 0 : s.split(/\r\n|\r|\n/).length;
+        return {
+          chars: [...s].length,
+          noSpace: [...s.replace(/\s/g, '')].length,
+          cjk: (s.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length,
+          words: (s.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || []).length,
+          lines,
+          paras: s.trim() === '' ? 0 : s.trim().split(/\n\s*\n/).length,
+        };
+      }
+      const toHalfWidth = s => s.replace(/[\uff01-\uff5e]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ');
+      const toFullWidth = s => s.replace(/[!-~]/g, c => String.fromCharCode(c.charCodeAt(0) + 0xfee0)).replace(/ /g, '\u3000');
+      const dedupeLines = s => [...new Set(s.split(/\r\n|\r|\n/))].join('\n');
+      const sortLines = (s, dir) => s.split(/\r\n|\r|\n/).sort((a, b) => dir * a.localeCompare(b, 'zh-Hant')).join('\n');
+      const noBlankLines = s => s.split(/\r\n|\r|\n/).filter(l => l.trim() !== '').join('\n');
+      const trimLines = s => s.split(/\r\n|\r|\n/).map(l => l.trim()).join('\n');
+      /*PURE-END*/
+      const OPENCC = {
+        s2t: ['https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/cn2t.js',
+              'sha384-9JmxkgxoKE5gP14V/eBemUAwCKh8QSb5IFEJje/JNxxh8cn9hKsIs/q5Ho+mfVau', { from: 'cn', to: 'twp' }],
+        t2s: ['https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/t2cn.js',
+              'sha384-gR1xgsvr8zXZNq45n4hFrHZ0spXyiQUaxWJAs87khN0iyoH44EzuRkWi0TzlU5Q1', { from: 'tw', to: 'cn' }],
+      };
+      const converters = {};
+      async function convert(kind, text) {
+        if (!converters[kind]) {
+          const [src, integrity, opt] = OPENCC[kind];
+          $('msg').textContent = '載入 OpenCC 字典中…';
+          // 兩個 UMD 共用全域 OpenCC，載入後立刻建立 converter 快取（字典已封裝在函式內）
+          delete window.OpenCC;
+          await Tools.loadScript(src, { integrity });
+          if (!window.OpenCC) throw new Error('OpenCC 載入失敗');
+          converters[kind] = window.OpenCC.Converter(opt);
+        }
+        return converters[kind](text);
+      }
+      function renderStats() {
+        const st = textStats($('input').value);
+        $('stats').innerHTML =
+          `<span>字元 <b>${st.chars}</b></span><span>不含空白 <b>${st.noSpace}</b></span>` +
+          `<span>中文字 <b>${st.cjk}</b></span><span>英文單字 <b>${st.words}</b></span>` +
+          `<span>行數 <b>${st.lines}</b></span><span>段落 <b>${st.paras}</b></span>`;
+      }
+      $('input').addEventListener('input', renderStats);
+      renderStats();
+      document.querySelector('[role="group"]').addEventListener('click', async e => {
+        const b = e.target.closest('button[data-op]');
+        if (!b) return;
+        const text = $('input').value;
+        try {
+          let out;
+          switch (b.dataset.op) {
+            case 's2t': case 't2s': out = await convert(b.dataset.op, text); break;
+            case 'toHalf': out = toHalfWidth(text); break;
+            case 'toFull': out = toFullWidth(text); break;
+            case 'dedupe': out = dedupeLines(text); break;
+            case 'sortAsc': out = sortLines(text, 1); break;
+            case 'sortDesc': out = sortLines(text, -1); break;
+            case 'noBlank': out = noBlankLines(text); break;
+            case 'trimLines': out = trimLines(text); break;
+          }
+          $('output').value = out;
+          $('msg').textContent = '處理完成。';
+        } catch (err) {
+          $('msg').textContent = '處理失敗：' + err.message;
+        }
+      });
+      $('copyOut').onclick = async () => {
+        try { await Tools.copy($('output').value); Tools.toast('已複製結果'); }
+        catch (e) { Tools.toast('複製失敗，請手動選取', { kind: 'warn' }); }
+      };
+      $('downloadOut').onclick = () => Tools.download($('output').value, '文字處理結果.txt', 'text/plain;charset=utf-8');
+      $('useAsInput').onclick = () => { $('input').value = $('output').value; renderStats(); $('input').focus(); };
+    </script>
+  </body>
+</html>

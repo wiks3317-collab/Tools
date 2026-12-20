@@ -1,0 +1,245 @@
+{
+  "updated": "2026-12-20",
+  "cdn": {
+    "https://cdn.jsdelivr.net/npm/@astral-sh/ruff-wasm-web@0.14.9/ruff_wasm.js": {
+      "usedIn": [
+        "code_formatter.html",
+        "workers/code_formatter_worker.js"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/@astral-sh/ruff-wasm-web@0.14/ruff_wasm.js": {
+      "usedIn": [
+        "code_formatter.html",
+        "workers/code_formatter_worker.js"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1": {
+      "usedIn": [
+        "audio_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm": {
+      "usedIn": [
+        "image_suite.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/@wasm-fmt/clang-format@22/clang-format-web.js": {
+      "usedIn": [
+        "code_formatter.html",
+        "workers/code_formatter_worker.js"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/@wasm-fmt/clang-format@22/clang-format.wasm": {
+      "usedIn": [
+        "code_formatter.html",
+        "workers/code_formatter_worker.js"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js": {
+      "usedIn": [
+        "barcode_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/bwip-js@4.11.4/dist/bwip-js-min.js": {
+      "usedIn": [
+        "barcode_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1/dist/TwemojiCountryFlags.woff2": {
+      "usedIn": [
+        "emoji_suite.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.esm.mjs": {
+      "usedIn": [
+        "image_suite.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js": {
+      "usedIn": [
+        "image_suite.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.bundle.min.mjs": {
+      "usedIn": [
+        "image_suite.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.webgpu.bundle.min.mjs": {
+      "usedIn": [
+        "image_suite.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/cn2t.js": {
+      "usedIn": [
+        "audio_tool.html",
+        "text_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/t2cn.js": {
+      "usedIn": [
+        "text_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js": {
+      "usedIn": [
+        "audio_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/sql-formatter@15.6.2/+esm": {
+      "usedIn": [
+        "code_formatter.html",
+        "workers/code_formatter_worker.js"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/tree-sitter-wasms@0.1.11/out": {
+      "usedIn": [
+        "code_formatter.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/web-tree-sitter@0.20.8/tree-sitter.js": {
+      "usedIn": [
+        "code_formatter.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/web-tree-sitter@0.20.8/tree-sitter.wasm": {
+      "usedIn": [
+        "code_formatter.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/web-tree-sitter@0.22.6/tree-sitter.js": {
+      "usedIn": [
+        "code_formatter.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdn.jsdelivr.net/npm/web-tree-sitter@0.22.6/tree-sitter.wasm": {
+      "usedIn": [
+        "code_formatter.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js": {
+      "usedIn": [
+        "pdf_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js": {
+      "usedIn": [
+        "barcode_tool.html",
+        "drive_tool.html",
+        "image_suite.html",
+        "office_font_tool.html",
+        "pdf_tool.html",
+        "workers/office_font_worker.js",
+        "zip_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js": {
+      "usedIn": [
+        "compare_suite.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js": {
+      "usedIn": [
+        "pdf_tool.html",
+        "workers/pdf_ops_worker.js"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs": {
+      "usedIn": [
+        "pdf_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs": {
+      "usedIn": [
+        "pdf_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js": {
+      "usedIn": [
+        "pdf_tool.html"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js": {
+      "usedIn": [
+        "compare_suite.html",
+        "workers/compare_worker.js"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://esm.sh/@wasm-fmt/clang-format@22/web": {
+      "usedIn": [
+        "code_formatter.html",
+        "workers/code_formatter_worker.js"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    },
+    "https://unpkg.com/prettier@3.3.3": {
+      "usedIn": [
+        "code_formatter.html",
+        "workers/code_formatter_worker.js"
+      ],
+      "note": "",
+      "checked": "2026-12-20"
+    }
+  }
+}

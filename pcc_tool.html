@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>政府標案查詢</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="查詢各機關招標、決標公告，可用機關名稱查代碼並依年度統計。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="政府標案查詢｜小工具集" />
+    <meta property="og:description" content="查詢各機關招標、決標公告，可用機關名稱查代碼並依年度統計。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/pcc_tool.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://pcc-api.openfun.app; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -11,8 +22,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%91%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
-    <link rel="stylesheet" href="style.css" />
+<script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>
       .btn.hover {
         border-color: var(--pri);
@@ -392,7 +403,6 @@
 
     <script>
       const API = 'https://pcc-api.openfun.app/api';
-      const $ = id => document.getElementById(id);
 
 
       /* ===== 分頁 ===== */

@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>編碼／解碼工具</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="Base64、Hex、URL、Unicode 編解碼，檔案 MD5／SHA／CRC32 雜湊與編碼偵測。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="編碼／解碼工具｜小工具集" />
+    <meta property="og:description" content="Base64、Hex、URL、Unicode 編解碼，檔案 MD5／SHA／CRC32 雜湊與編碼偵測。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/codec_tool.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -11,8 +22,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A3%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
-    <link rel="stylesheet" href="style.css" />
+<script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>
       .tip {
         margin: 2px 0 0;
@@ -292,7 +303,6 @@
       </div>
     </div>
     <script>
-      const $ = id => document.getElementById(id);
       const te = new TextEncoder();
       /* ---------- 通用 ---------- */
       function bytesToB64(u) {

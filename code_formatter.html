@@ -4,6 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>程式碼美化與排版工具</title>
+    <meta name="description" content="統一縮排與格式，格式化前後逐行對照，並檢查語法錯誤行號。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="程式碼美化與排版工具｜小工具集" />
+    <meta property="og:description" content="統一縮排與格式，格式化前後逐行對照，並檢查語法錯誤行號。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/code_formatter.html" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -16,8 +25,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%B9%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
-    <link rel="stylesheet" href="style.css" />
+<script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>
       .privacy {
         margin: 12px 0;
@@ -476,7 +485,6 @@
     <script>
       (() => {
         'use strict';
-        const $ = id => document.getElementById(id);
         const source = $('source');
         const result = $('result');
 
@@ -546,9 +554,13 @@
           setRes(id, 'fail', last && last.message);
           throw last || new Error('載入失敗');
         }
+        const SCRIPT_SRI = {
+          'https://cdn.jsdelivr.net/npm/web-tree-sitter@0.20.8/tree-sitter.js': 'sha384-VSNUlp0XiZdJhmV1CPdCC5JHRB+IhWJmPCQCrCvDzMEWvyCgIhb8+c+560yaAQHC',
+          'https://cdn.jsdelivr.net/npm/web-tree-sitter@0.22.6/tree-sitter.js': 'sha384-cf1lJSFeRUD65oHpVMmUhyxnG8YEWXcN/0MeawE0ZsF5/91mvHFgjnSzOFYmqCXg',
+        };
         function loadScript(src) {
-        return Tools.loadScript(src);
-      }
+          return Tools.loadScript(src, { integrity: SCRIPT_SRI[src] });
+        }
 
         // =====================================================================
         // 語言表

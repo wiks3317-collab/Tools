@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Emoji／特殊符號圖庫</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="依分類或關鍵字搜尋 emoji 與特殊符號，點一下就複製。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Emoji／特殊符號圖庫｜小工具集" />
+    <meta property="og:description" content="依分類或關鍵字搜尋 emoji 與特殊符號，點一下就複製。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/emoji_suite.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -11,8 +22,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%98%80%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js"></script>
-    <link rel="stylesheet" href="style.css" />
+<script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
     <style>:where(#pane-emoji, #pane-symbol) .msg{
         margin: 2px 0 0;
       }:where(#pane-emoji, #pane-symbol) input[type='text']{
@@ -166,7 +177,7 @@
         <div class="row" style="margin: 0">
           <input
             type="text"
-            id="e_q"
+            id="e_q" aria-label="搜尋 emoji"
             placeholder="搜尋，例如：愛心、笑、cat、food（可用空格組合多個關鍵字）"
             autocomplete="off"
             style="flex: 1; min-width: 200px"
@@ -211,7 +222,7 @@
         <div class="row" style="margin: 0">
           <input
             type="text"
-            id="s_q"
+            id="s_q" aria-label="搜尋特殊符號"
             placeholder="搜尋，例如：箭頭、積分、arrow、約等於、2192（可用空格組合多個關鍵字）"
             autocomplete="off"
             style="flex: 1; min-width: 200px"
@@ -232,7 +243,6 @@
     </div>
       <script>
 (function () {
-const $ = id => document.getElementById(id);
 
       // 資料：[emoji, 英文名, 中文名, 關鍵字, 分類, 可選膚色]
       let CATS = [], D = [], loadErr = '';
@@ -345,8 +355,7 @@ const $ = id => document.getElementById(id);
         render();
       };
       render();
-      fetch('data/emoji.json')
-        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      window.__emojiDataPromise || (window.__emojiDataPromise = fetch('data/emoji.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }))
         .then(j => {
           CATS = j.emoji.cats; D = j.emoji.data;
           D.forEach(x => { x.h = (x[1] + ' ' + x[2] + ' ' + x[3]).toLowerCase(); });
@@ -357,7 +366,6 @@ const $ = id => document.getElementById(id);
     </script>
     <script>
 (function () {
-const $ = id => document.getElementById(id);
 
       // 資料：[符號, 中文名, 英文名, 關鍵字, 分類]
       let CATS = [], D = [], loadErr = '';
@@ -494,8 +502,7 @@ const $ = id => document.getElementById(id);
         render();
       };
       render();
-      fetch('data/emoji.json')
-        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      window.__emojiDataPromise || (window.__emojiDataPromise = fetch('data/emoji.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }))
         .then(j => { CATS = j.symbol.cats; D = j.symbol.data; buildIndex(); buildTabs(); render(); })
         .catch(() => { loadErr = '符號資料載入失敗，請確認網路後重新整理頁面。'; render(); });
 })();

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>台灣證件號碼驗證</title>
+    <meta name="theme-color" content="#2b313c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="description" content="驗證身分證字號與統一編號的檢查碼格式，只驗格式不查個資，全程本機運算。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="台灣證件號碼驗證｜小工具集" />
+    <meta property="og:description" content="驗證身分證字號與統一編號的檢查碼格式，只驗格式不查個資，全程本機運算。" />
+    <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/id_tool.html" />
+    <meta name="twitter:card" content="summary" />
+    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; base-uri 'self'" />
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%AA%AA%3C/text%3E%3C/svg%3E" />
+    <script src="common.js?v=20261220a"></script>
+    <link rel="stylesheet" href="style.css?v=20261220a" />
+    <style>
+      .opt { gap: 16px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+      input[type='text'] { width: 260px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 17px; letter-spacing: 1px; }
+      .result { font-size: 16px; margin: 12px 0; }
+      .ok { color: #2f855a; font-weight: 700; }
+      .bad { color: #bf616a; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <a class="back" href="index.html">← 返回小工具集首頁</a>
+          <h1>台灣證件號碼驗證</h1>
+          <p class="tagline">驗證身分證字號與統一編號的檢查碼是否正確。只驗格式、不查詢任何個資，全程在本機運算，輸入不會離開瀏覽器。</p>
+        </div>
+        <div class="themes" id="themes">主題：</div>
+      </header>
+      <section>
+        <h2><span class="num">1</span>身分證字號</h2>
+        <div class="row opt">
+          <label>字號 <input type="text" id="idInput" placeholder="例如 A123456789" maxlength="10" autocomplete="off" spellcheck="false" /></label>
+          <button class="pri" id="idCheck">驗證</button>
+          <span class="result" id="idResult" role="status" aria-live="polite"></span>
+        </div>
+        <p class="hint">格式：1 個英文字母（戶籍地）＋ 9 位數字，第 2 碼為性別（1 男／2 女），最後一碼為檢查碼。</p>
+      </section>
+      <section>
+        <h2><span class="num">2</span>統一編號</h2>
+        <div class="row opt">
+          <label>統編 <input type="text" id="vatInput" placeholder="例如 04595257" maxlength="8" inputmode="numeric" autocomplete="off" spellcheck="false" /></label>
+          <button class="pri" id="vatCheck">驗證</button>
+          <span class="result" id="vatResult" role="status" aria-live="polite"></span>
+        </div>
+        <p class="hint">格式：8 位數字，最後一碼為檢查碼（含第 7 碼為 7 時的特殊規則）。</p>
+      </section>
+      <footer>檢查碼演算法本機驗證　·　僅供內部作業使用</footer>
+    </div>
+    <script>
+      /*PURE-START*/
+      const ID_LETTER = { A:10,B:11,C:12,D:13,E:14,F:15,G:16,H:17,I:34,J:18,K:19,L:20,M:21,N:22,O:35,P:23,Q:24,R:25,S:26,T:27,U:28,V:29,W:32,X:30,Y:31,Z:33 };
+      function checkTaiwanId(raw) {
+        const s = String(raw || '').trim().toUpperCase();
+        if (!/^[A-Z][12]\d{8}$/.test(s)) return { ok: false, reason: '格式不正確：應為 1 個英文字母＋9 位數字，第 2 碼為 1 或 2。' };
+        const n = ID_LETTER[s[0]];
+        const digits = [Math.floor(n / 10), n % 10, ...s.slice(1).split('').map(Number)];
+        const weights = [1, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1];
+        const sum = digits.reduce((a, d, i) => a + d * weights[i], 0);
+        return sum % 10 === 0
+          ? { ok: true, reason: `檢查碼正確（${s[1] === '1' ? '男性' : '女性'}格式）。` }
+          : { ok: false, reason: '檢查碼不正確，可能打錯其中一碼。' };
+      }
+      function checkVat(raw) {
+        const s = String(raw || '').trim();
+        if (!/^\d{8}$/.test(s)) return { ok: false, reason: '格式不正確：應為 8 位數字。' };
+        const weights = [1, 2, 1, 2, 1, 2, 4, 1];
+        let sum = 0;
+        for (let i = 0; i < 8; i++) {
+          const p = Number(s[i]) * weights[i];
+          sum += Math.floor(p / 10) + (p % 10);
+        }
+        const ok = sum % 10 === 0 || (s[6] === '7' && (sum + 1) % 10 === 0);
+        return ok ? { ok: true, reason: '檢查碼正確。' } : { ok: false, reason: '檢查碼不正確，可能打錯其中一碼。' };
+      }
+      /*PURE-END*/
+      function show(el, r) {
+        el.innerHTML = r.ok ? `<span class="ok">✓ 有效</span> ${esc(r.reason)}` : `<span class="bad">✗ 無效</span> ${esc(r.reason)}`;
+      }
+      $('idCheck').onclick = () => show($('idResult'), checkTaiwanId($('idInput').value));
+      $('vatCheck').onclick = () => show($('vatResult'), checkVat($('vatInput').value));
+      $('idInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('idCheck').click(); });
+      $('vatInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('vatCheck').click(); });
+    </script>
+  </body>
+</html>
