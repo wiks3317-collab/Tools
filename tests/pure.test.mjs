@@ -1,6 +1,6 @@
 /* PURE 區塊單元測試：抽出各頁 /*PURE-START*\/ … /*PURE-END*\/ 的純函式跑 node:test。
    執行：node --test tests/pure.test.mjs
-   CI 掛載：需在 .github/workflows/ci.yml 加一步 `node --test tests/`（workflow 需由 repo 擁有者修改）。 */
+   CI 掛載：workflow 內容見 repo 外的 tools-ci.yml（需由 repo 擁有者手動放入 .github/workflows/ci.yml），其中以 `node --test tests/*.test.mjs` 執行（注意 `node --test tests/` 在新版 Node 會把目錄當模組而失敗）。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

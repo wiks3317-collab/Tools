@@ -350,7 +350,7 @@ table {
 }
 input[type='number'] {
   font: inherit;
-  font-size: 13px;
+  font-size: 16px;
   padding: 5px 8px;
   border: 1px solid var(--bd);
   border-radius: 6px;
@@ -641,17 +641,24 @@ button:disabled {
   background: var(--soft);
 }
 
-/* 輸入 */
+/* 輸入：字級統一至少 16px，避免 iOS Safari 聚焦 <16px 欄位時自動放大頁面 */
 .wrap select,
 .wrap input[type='text'],
 .wrap input[type='password'],
 .wrap input[type='number'],
 .wrap input[type='search'],
 .wrap input[type='url'],
+.wrap input[type='email'],
+.wrap input[type='tel'],
+.wrap input[type='date'],
+.wrap input[type='time'],
+.wrap input[type='datetime-local'],
+.wrap input[type='month'],
+.wrap input[type='week'],
 .wrap input:not([type]),
 .wrap textarea,
 section textarea {
-  font-size: 14px;
+  font-size: 16px;
   padding: 7px 11px;
   border: 1px solid var(--bd);
   border-radius: var(--r-s);
@@ -888,8 +895,17 @@ tr.row:hover {
   .wrap input[type='password'],
   .wrap input[type='number'],
   .wrap input[type='search'],
+  .wrap input[type='url'],
+  .wrap input[type='email'],
+  .wrap input[type='tel'],
+  .wrap input[type='date'],
+  .wrap input[type='time'],
+  .wrap input[type='datetime-local'],
+  .wrap input[type='month'],
+  .wrap input[type='week'],
   .wrap input:not([type]),
-  .wrap textarea {
+  .wrap textarea,
+  section textarea {
     font-size: 16px;
   }
 }
@@ -1152,17 +1168,17 @@ body.embedded > .wrap > .privacy {
 }
 :where([data-ui~='select']) select {
   font: inherit;
-  font-size: 13px;
+  font-size: 16px;
   border: 1px solid var(--bd);
   border-radius: 6px;
 }
 :where([data-ui~='intext']) input[type='text'] {
   font: inherit;
-  font-size: 13px;
+  font-size: 16px;
 }
 :where([data-ui~='inpass']) input[type='password'] {
   font: inherit;
-  font-size: 13px;
+  font-size: 16px;
 }
 :where([data-ui~='row']) .row {
   display: flex;
@@ -1200,4 +1216,12 @@ body.embedded > .wrap > .privacy {
 :where([data-ui~='tw']) .tw {
   overflow-x: auto;
   border: 1px solid var(--bd);
+}
+
+/* iOS 聚焦放大防護：所有文字輸入欄位（含 .wrap 外與 JS 動態產生者）字級至少 16px。
+   各頁內嵌樣式若要調整欄位字級，也請維持 >=16px（scripts/check-tools.mjs 會檢查）。 */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='button']):not([type='submit']):not([type='reset']):not([type='hidden']),
+select,
+textarea {
+  font-size: 16px;
 }
