@@ -1,17 +1,43 @@
+# Tools repo 的 CI workflow（新版）。
+# 使用方式：把本檔內容整份複製到 repo 的 .github/workflows/ci.yml（覆蓋舊版）後 commit。
+# 主代理無 workflows 權限、無法代推，故需由 repo 擁有者手動放置。
+# 內容：既有語法/本地連結/重複 id 檢查 + 單元測試 + 工具清單一致性 + CDN 清單 + 郵遞區號資料。
+# actions 以完整 commit SHA pin（註解標版本），更新時請一併換 SHA。
+
 name: CI
 
 on:
   push:
   pull_request:
 
+# 最小權限：只讀 repo 內容，不需要寫入或任何 token 權限
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          node-version: 20
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Unit tests
+        # 注意：node --test tests/ 在新版 Node 會把目錄當模組而失敗，必須用 glob
+        run: node --test tests/*.test.mjs
+      - name: Tool list consistency (index/README/manifest/sw.js/font-size)
+        run: node scripts/check-tools.mjs
+      - name: CDN versions registered
+        run: node scripts/scan-cdn.mjs
+      - name: Postal code data consistency
+        run: node scripts/check-zip-data.mjs
       - name: Syntax / local links / duplicate ids
         run: |
           cat > /tmp/check.js <<'EOF'
