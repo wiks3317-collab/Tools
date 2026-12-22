@@ -2,47 +2,50 @@
    改 :root 的 --maxw（全站寬度）、--pad-x / --pad-top（留白）、各主題色，即可套用到所有頁面。 */
 :root {
   color-scheme: light;
-  --bg: #f5f6f7;
+  --bg: #fafafa;
   --card: #ffffff;
-  --fg: #2e3440;
-  --mut: #667085;
-  --bd: #e2e6ea;
-  --gut: #eff1f3;
-  --add: #dcebd5;
-  --del: #f4dcdc;
-  --emp: #eceef1;
-  --pri: #4f729b;
+  --fg: #171717;
+  --mut: #666666;
+  --bd: #ebebeb;
+  --gut: #f5f5f5;
+  --add: #d3e5ff;
+  --del: #f7d4d6;
+  --emp: #f5f5f5;
+  --pri: #171717;
   --prifg: #ffffff;
+  --link: #0070f3;
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) {
     color-scheme: dark;
-    --bg: #232831;
-    --card: #2b313c;
-    --fg: #e5e9f0;
-    --mut: #9aa5b5;
-    --bd: #3b4252;
-    --gut: #323947;
-    --add: #2f4a3a;
-    --del: #553438;
-    --emp: #2c323d;
-    --pri: #88c0d0;
-    --prifg: #20262e;
+    --bg: #000000;
+    --card: #0a0a0a;
+    --fg: #ededed;
+    --mut: #a1a1a1;
+    --bd: #262626;
+    --gut: #171717;
+    --add: #0a2a4a;
+    --del: #4a1518;
+    --emp: #171717;
+    --pri: #ededed;
+    --prifg: #000000;
+    --link: #3291ff;
   }
 }
 html[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #232831;
-  --card: #2b313c;
-  --fg: #e5e9f0;
-  --mut: #9aa5b5;
-  --bd: #3b4252;
-  --gut: #323947;
-  --add: #2f4a3a;
-  --del: #553438;
-  --emp: #2c323d;
-  --pri: #88c0d0;
-  --prifg: #20262e;
+  --bg: #000000;
+  --card: #0a0a0a;
+  --fg: #ededed;
+  --mut: #a1a1a1;
+  --bd: #262626;
+  --gut: #171717;
+  --add: #0a2a4a;
+  --del: #4a1518;
+  --emp: #171717;
+  --pri: #ededed;
+  --prifg: #000000;
+  --link: #3291ff;
 }
 html[data-theme='sepia'] {
   color-scheme: light;
@@ -57,6 +60,7 @@ html[data-theme='sepia'] {
   --emp: #e9e2d2;
   --pri: #8c6a43;
   --prifg: #ffffff;
+  --link: var(--pri);
 }
 html[data-theme='forest'] {
   color-scheme: light;
@@ -71,6 +75,7 @@ html[data-theme='forest'] {
   --emp: #e4eae4;
   --pri: #4f7a62;
   --prifg: #ffffff;
+  --link: var(--pri);
 }
 html[data-theme='ocean'] {
   color-scheme: dark;
@@ -85,6 +90,7 @@ html[data-theme='ocean'] {
   --emp: #212e3b;
   --pri: #7fb7cc;
   --prifg: #13202b;
+  --link: var(--pri);
 }
 html[data-theme='dracula'] {
   color-scheme: dark;
@@ -99,6 +105,7 @@ html[data-theme='dracula'] {
   --emp: #2e3240;
   --pri: #a8a0d6;
   --prifg: #1c1f2a;
+  --link: var(--pri);
 }
 /* ===== Base layer：各頁原本重複的基礎樣式（已集中於此；頁面專屬樣式留在各頁 <style>） ===== */
 * {
@@ -110,7 +117,7 @@ body {
   color: var(--fg);
 }
 a {
-  color: var(--pri);
+  color: var(--link, var(--pri));
 }
 .wrap {
   margin: 0 auto;
@@ -413,21 +420,21 @@ button:hover {
   --on-primary: var(--prifg);
   --accent: var(--pri);
   --danger: #b94a3f;
-  --font-body: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-heading: var(--font-body);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 14px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
 }
 
-/* ===== Nordic layer：北歐簡約共用樣式 ===== */
+/* ===== Vercel 風格層：黑白精準、細邊框、克制陰影（規格來源 awesome-design-md/design-md/vercel，MIT） ===== */
 :root {
   --maxw: 1200px;
   --pad-x: clamp(12px, 2vw, 24px);
   --pad-top: 14px;
-  --r: 12px;
-  --r-s: 8px;
-  --soft: color-mix(in srgb, var(--pri) 11%, var(--card));
+  --r: 8px;
+  --r-s: 6px;
+  --soft: color-mix(in srgb, var(--pri) 8%, var(--card));
   --line: color-mix(in srgb, var(--bd) 70%, transparent);
 }
 html {
@@ -439,7 +446,8 @@ html {
   scrollbar-color: color-mix(in srgb, var(--mut) 38%, transparent) transparent;
 }
 ::selection {
-  background: color-mix(in srgb, var(--pri) 26%, transparent);
+  background: var(--pri);
+  color: var(--prifg);
 }
 body {
   font:
@@ -449,7 +457,7 @@ body {
     'PingFang TC',
     'Microsoft JhengHei',
     sans-serif;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -488,9 +496,9 @@ header {
 h1 {
   margin: 2px 0 4px;
   font-size: clamp(20px, 2.4vw, 24px);
-  font-weight: 500;
-  letter-spacing: 0.03em;
-  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
   color: var(--fg);
 }
 .back {
@@ -562,6 +570,7 @@ section {
   background: var(--card);
   border: 1px solid var(--bd);
   border-radius: var(--r);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--fg) 4%, transparent);
   padding: clamp(12px, 1.8vw, 18px);
   margin: 0 0 12px;
 }
@@ -570,8 +579,8 @@ section {
 }
 h2 {
   font-size: 15px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   margin: 0 0 10px;
 }
 .num {
@@ -593,11 +602,12 @@ h2 {
 button,
 .btn {
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.4;
-  padding: 7px 15px;
+  padding: 7px 16px;
   border: 1px solid var(--bd);
-  border-radius: var(--r-s);
+  border-radius: 999px;
   background: var(--card);
   color: var(--fg);
   transition:
@@ -659,7 +669,7 @@ button:disabled {
 .wrap textarea,
 section textarea {
   font-size: 16px;
-  padding: 7px 11px;
+  padding: 8px 12px;
   border: 1px solid var(--bd);
   border-radius: var(--r-s);
   background: var(--card);
@@ -934,9 +944,9 @@ tr.row:hover {
 }
 .home .hero h1 {
   font-size: clamp(26px, 4vw, 34px);
-  font-weight: 300;
-  letter-spacing: 0.06em;
-  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
   margin: 0 0 8px;
 }
 .home .hero .tagline {
@@ -984,7 +994,7 @@ tr.row:hover {
 }
 .home .tool:hover,
 .home .tool:focus-visible {
-  border-color: var(--pri);
+  border-color: color-mix(in srgb, var(--fg) 28%, var(--bd));
   background: var(--card);
 }
 .home .tool:focus-visible {
@@ -1014,8 +1024,8 @@ tr.row:hover {
 }
 .home .tool b {
   font-size: 16px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .home .tool span {
   font-size: 13.5px;

@@ -9,8 +9,8 @@
   const KEY = 'tools-theme';
   const THEMES = [
     ['auto', '跟隨系統', '#ffffff', '#2b313c'],
-    ['light', '淺色', '#f5f6f7', '#4f729b'],
-    ['dark', '深色', '#232831', '#88c0d0'],
+    ['light', '淺色', '#fafafa', '#171717'],
+    ['dark', '深色', '#000000', '#ededed'],
     ['sepia', '護眼米黃', '#f3efe7', '#8c6a43'],
     ['forest', '森林綠', '#eff2ee', '#4f7a62'],
     ['ocean', '深海藍', '#1b2631', '#7fb7cc'],
