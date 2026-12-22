@@ -40,7 +40,8 @@ if(!data||!Array.isArray(data.projects))data={projects:[{id:uid(),name:'我的�
 let current=data.projects[0]?.id,editing=null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){Tools.toast('儲存失敗：瀏覽器儲存空間可能不足',{kind:'warn'});return false}};
 const project=()=>data.projects.find(p=>p.id===current);
-const normalizedName=n=>String(n||'').trim().toLocaleLowerCase();\nconst duplicateProjectName=(name,excludeId)=>data.projects.some(p=>p.id!==excludeId&&normalizedName(p.name)===normalizedName(name));
+const normalizedName=n=>String(n||'').trim().toLocaleLowerCase();
+const duplicateProjectName=(name,excludeId)=>data.projects.some(p=>p.id!==excludeId&&normalizedName(p.name)===normalizedName(name));
 const esc=s=>Tools.esc(s??'');
 function refreshSelect(){ $('projectSelect').innerHTML=data.projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');$('projectSelect').value=current||'';}
 function render(){
