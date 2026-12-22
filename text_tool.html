@@ -13,14 +13,14 @@
     <meta property="og:description" content="字數統計、繁簡轉換、全半形互轉、去重複行與排序，全程本機處理。" />
     <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/text_tool.html" />
     <meta name="twitter:card" content="summary" />
-    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
-    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdn.jsdelivr.net; form-action 'none'; base-uri 'self'" />
+    <!-- 安全防線：預設全擋（default-src none），逐項放行本頁需要的 script／style／圖片／連線來源；img-src 只允許同源、data:、blob:，防止圖片外送資料。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'self'; frame-src 'none'; object-src 'none'; manifest-src 'self'; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%9D%3C/text%3E%3C/svg%3E" />
-    <script src="common.js?v=20261221a"></script>
-    <link rel="stylesheet" href="style.css?v=20261221a" />
+    <script src="common.js?v=20261222a"></script>
+    <link rel="stylesheet" href="style.css?v=20261222a" />
     <style>
       textarea { width: 100%; height: 180px; resize: vertical; font-size: 16px; line-height: 1.6; }
       .opt { gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; }

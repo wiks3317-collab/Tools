@@ -56,13 +56,11 @@ self.onmessage = async (event) => {
 };
 
 // Ruff / clang-format are also executed in this worker for large source files.
-const RUFF_URLS = [
-  'https://cdn.jsdelivr.net/npm/@astral-sh/ruff-wasm-web@0.14.9/ruff_wasm.js',
-  'https://cdn.jsdelivr.net/npm/@astral-sh/ruff-wasm-web@0.14/ruff_wasm.js'
-];
+// 版本釘死且與 code_formatter.html 統一，不使用浮動版本
+const RUFF_URLS = ['https://cdn.jsdelivr.net/npm/@astral-sh/ruff-wasm-web@0.14.9/ruff_wasm.js'];
 const CLANG_URLS = [
-  { mod: 'https://cdn.jsdelivr.net/npm/@wasm-fmt/clang-format@22/clang-format-web.js' },
-  { mod: 'https://esm.sh/@wasm-fmt/clang-format@22/web', wasm: 'https://cdn.jsdelivr.net/npm/@wasm-fmt/clang-format@22/clang-format.wasm' }
+  { mod: 'https://cdn.jsdelivr.net/npm/@wasm-fmt/clang-format@22.1.8/clang-format-web.js' },
+  { mod: 'https://esm.sh/@wasm-fmt/clang-format@22.1.8/web', wasm: 'https://cdn.jsdelivr.net/npm/@wasm-fmt/clang-format@22.1.8/clang-format.wasm' }
 ];
 let ruffPromise, clangPromise;
 async function getRuff() {

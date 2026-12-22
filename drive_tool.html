@@ -13,8 +13,8 @@
     <meta property="og:description" content="多檔與資料夾上傳到雲端暫存，檔案保留 72 小時後自動清理。" />
     <meta property="og:url" content="https://wiks3317-collab.github.io/Tools/drive_tool.html" />
     <meta name="twitter:card" content="summary" />
-    <!-- 隱私防線：只允許對下列來源發出 fetch／XHR 連線，並禁止表單送出。新增連外時請同步修改。 -->
-    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdnjs.cloudflare.com https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'self'" />
+    <!-- 安全防線：預設全擋（default-src none），逐項放行本頁需要的 script／style／圖片／連線來源；img-src 只允許同源、data:、blob:，防止圖片外送資料。新增連外時請同步修改。 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://cdnjs.cloudflare.com https://script.google.com https://script.googleusercontent.com; worker-src 'self'; frame-src 'none'; object-src 'none'; manifest-src 'self'; form-action 'none'; base-uri 'self'" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
@@ -22,8 +22,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%98%81%EF%B8%8F%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js?v=20261221a"></script>
-    <link rel="stylesheet" href="style.css?v=20261221a" />
+<script src="common.js?v=20261222a"></script>
+    <link rel="stylesheet" href="style.css?v=20261222a" />
     <style>
       input[type='text'], input[type='password'], input[type='search'] {
         font: inherit;
@@ -334,7 +334,8 @@
 
       const API_URL = 'https://script.google.com/macros/s/AKfycbymiVxR4ZBFdoLmN4xgRzRmkc0En5njWtjJZu6I-Mf0_bWTEHCVbVrLAg1qfaeMExxn_w/exec';
       const MAX_UPLOAD_MB = 100;
-      // 從網址讀入金鑰後一律從網址列移除，避免留在瀏覽器歷史；建議用 #token=（fragment 不會送到伺服器），舊 ?token= 仍相容讀取
+      // 金鑰只接受 #token=（fragment 不會送到伺服器、不進伺服器紀錄），讀入後一律從網址列移除；
+      // 舊 ?token= 已停用（query 會進伺服器／代理紀錄），出現時只移除、不採用。
       const STRIP_TOKEN_FROM_URL = true;
       const LOW_HOURS = 6;
       const SKIP_NAMES = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i;
@@ -417,17 +418,22 @@
       function applyUrlToken() {
         const params = new URLSearchParams(location.search);
         const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
-        const t = hashParams.get('token') || params.get('token');
-        if (!t) return false;
-        $('accessToken').value = t.trim();
-        saveToken();
-        if (STRIP_TOKEN_FROM_URL && history.replaceState) {
+        const hadQueryToken = params.has('token');
+        const t = hashParams.get('token');
+        if (STRIP_TOKEN_FROM_URL && history.replaceState && (t || hadQueryToken)) {
           params.delete('token');
           hashParams.delete('token');
           const q = params.toString();
           const h = hashParams.toString();
           history.replaceState({}, document.title, location.pathname + (q ? '?' + q : '') + (h ? '#' + h : ''));
         }
+        if (hadQueryToken && !t) {
+          setStatus($('listStatus'), '基於安全，網址列的 ?token= 已停用且未採用（可能已留在伺服器紀錄，建議更換金鑰）；請改用 #token= 連結或手動輸入。', 'err');
+          return false;
+        }
+        if (!t) return false;
+        $('accessToken').value = t.trim();
+        saveToken();
         return true;
       }
 
@@ -439,26 +445,23 @@
         return token;
       }
 
-      /* ===== API ===== */
+      /* ===== API =====
+         所有請求（含 list／mkdir／download／delete／clear）一律 POST，參數與存取金鑰只放在
+         JSON body，絕不放進 URL query（避免進伺服器／代理紀錄與瀏覽器歷史）。
+         Content-Type 用 text/plain 保持 simple request、不觸發 CORS preflight
+         （Apps Script 無法處理 OPTIONS）；後端 doPost 需解析 e.postData.contents 的 JSON，
+         並依 body.action 分派（見 README「雲端硬碟快傳站後端」）。 */
       async function api(params, { post, timeout = 60000 } = {}) {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), timeout);
         try {
-          let url = API_URL;
-          const init = { signal: ctrl.signal };
-          if (post) {
-            init.method = 'POST';
-            init.headers = { 'Content-Type': 'text/plain;charset=utf-8' };
-            init.body = JSON.stringify(post);
-          } else {
-            url +=
-              '?' +
-              Object.entries(params)
-                .filter(([, v]) => v !== undefined && v !== '')
-                .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-                .join('&');
-          }
-          const res = await fetch(url, init);
+          const payload = post || Object.fromEntries(Object.entries(params || {}).filter(([, v]) => v !== undefined && v !== ''));
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+            signal: ctrl.signal,
+          });
           let data;
           try {
             data = await res.json();

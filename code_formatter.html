@@ -16,17 +16,17 @@
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
-    <!-- 隱私防線：瀏覽器只允許本頁對下列 CDN 發出 fetch／XHR 連線，並禁止表單送出。新增 CDN 時請同步修改這裡與下方 CDN 設定。 -->
+    <!-- 安全防線：預設全擋（default-src none），逐項放行本頁需要的 script／style／圖片／連線來源；img-src 只允許同源、data:、blob:，防止圖片外送資料。新增 CDN 時請同步修改這裡與下方 CDN 設定。 -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://esm.sh; form-action 'none'; base-uri 'self'"
+      content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://esm.sh 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://esm.sh; worker-src 'self'; frame-src 'none'; object-src 'none'; manifest-src 'self'; form-action 'none'; base-uri 'self'"
     />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%B9%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js?v=20261221a"></script>
-    <link rel="stylesheet" href="style.css?v=20261221a" />
+<script src="common.js?v=20261222a"></script>
+    <link rel="stylesheet" href="style.css?v=20261222a" />
     <style>
       .privacy {
         margin: 12px 0;
@@ -495,26 +495,19 @@
         const CDN = {
           sql: 'https://cdn.jsdelivr.net/npm/sql-formatter@15.6.2/+esm',
           // 依序嘗試，第一個成功的為準
-          ruff: [
-            'https://cdn.jsdelivr.net/npm/@astral-sh/ruff-wasm-web@0.14.9/ruff_wasm.js',
-            'https://cdn.jsdelivr.net/npm/@astral-sh/ruff-wasm-web@0.14/ruff_wasm.js',
-          ],
+          // 版本釘死且全站統一（與 workers/code_formatter_worker.js 相同），不使用浮動版本
+          ruff: ['https://cdn.jsdelivr.net/npm/@astral-sh/ruff-wasm-web@0.14.9/ruff_wasm.js'],
           clang: [
-            { mod: 'https://cdn.jsdelivr.net/npm/@wasm-fmt/clang-format@22/clang-format-web.js' },
+            { mod: 'https://cdn.jsdelivr.net/npm/@wasm-fmt/clang-format@22.1.8/clang-format-web.js' },
             {
-              mod: 'https://esm.sh/@wasm-fmt/clang-format@22/web',
-              wasm: 'https://cdn.jsdelivr.net/npm/@wasm-fmt/clang-format@22/clang-format.wasm',
+              mod: 'https://esm.sh/@wasm-fmt/clang-format@22.1.8/web',
+              wasm: 'https://cdn.jsdelivr.net/npm/@wasm-fmt/clang-format@22.1.8/clang-format.wasm',
             },
           ],
           tree: [
             {
               script: 'https://cdn.jsdelivr.net/npm/web-tree-sitter@0.20.8/tree-sitter.js',
               wasm: 'https://cdn.jsdelivr.net/npm/web-tree-sitter@0.20.8/tree-sitter.wasm',
-              grammars: 'https://cdn.jsdelivr.net/npm/tree-sitter-wasms@0.1.11/out/',
-            },
-            {
-              script: 'https://cdn.jsdelivr.net/npm/web-tree-sitter@0.22.6/tree-sitter.js',
-              wasm: 'https://cdn.jsdelivr.net/npm/web-tree-sitter@0.22.6/tree-sitter.wasm',
               grammars: 'https://cdn.jsdelivr.net/npm/tree-sitter-wasms@0.1.11/out/',
             },
           ],
@@ -556,7 +549,6 @@
         }
         const SCRIPT_SRI = {
           'https://cdn.jsdelivr.net/npm/web-tree-sitter@0.20.8/tree-sitter.js': 'sha384-VSNUlp0XiZdJhmV1CPdCC5JHRB+IhWJmPCQCrCvDzMEWvyCgIhb8+c+560yaAQHC',
-          'https://cdn.jsdelivr.net/npm/web-tree-sitter@0.22.6/tree-sitter.js': 'sha384-cf1lJSFeRUD65oHpVMmUhyxnG8YEWXcN/0MeawE0ZsF5/91mvHFgjnSzOFYmqCXg',
         };
         function loadScript(src) {
           return Tools.loadScript(src, { integrity: SCRIPT_SRI[src] });
@@ -670,7 +662,7 @@
                 if (!P) throw new Error('web-tree-sitter 未提供 TreeSitter');
                 await P.init({ locateFile: () => c.wasm });
                 const env = { P, c, langs: {} };
-                // 先確認語法檔相容，不相容就換下一組版本
+                // 確認語法檔相容（web-tree-sitter 釘死 0.20.8，與 tree-sitter-wasms 0.1.11 語法檔相容）
                 await treeLang(env, 'java');
                 return env;
               },

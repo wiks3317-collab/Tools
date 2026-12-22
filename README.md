@@ -56,3 +56,30 @@
 ## 技術
 
 - HTML / CSS / JavaScript，共用 `common.js` 與 `style.css`，部署於 GitHub Pages
+
+## 雲端硬碟快傳站後端（Apps Script 需配合修改）
+
+前端已改為**所有請求一律 POST、存取金鑰只放在 JSON body，絕不放在 URL query**
+（舊版 `list`／`mkdir`／`download`／`delete`／`clear` 用 GET `?token=…`，金鑰會進伺服器／代理紀錄）。
+後端 Apps Script 必須同步修改，否則上述操作會失敗（上傳原本就是 POST，不受影響）：
+
+1. `doPost(e)` 解析 body：`const body = JSON.parse(e.postData.contents)`。
+   前端 `Content-Type` 是 `text/plain;charset=utf-8`（為了不觸發 CORS preflight，Apps Script 無法處理 OPTIONS），
+   所以不能依賴 `e.parameter`，要自己 `JSON.parse`。
+2. 依 `body.action` 分派：`list`／`mkdir`／`download`／`delete`／`clear`（參數如 `folderId`、`itemId`、`itemType`、`name` 都在 body），
+   無 `action`（或原本上傳欄位 `fileName`／`base64`）維持原上傳邏輯。
+3. 金鑰驗證改讀 `body.token`，與後端設定的 `ACCESS_TOKEN` 比對；**移除／停用 `doGet` 的 token 驗證與操作分派**
+   （`doGet` 可直接回錯誤），避免金鑰再經 URL 傳送。
+4. 回應格式維持原 JSON（`{ ok: true, ... }`／`{ ok: false, error }`），前端不需再改。
+5. 修改後重新部署 Web App（新版本），確認部署網址不變或同步更新 `drive_tool.html` 的 `API_URL`。
+6. 若舊金鑰曾出現在 `?token=` 連結中，建議一併更換 `ACCESS_TOKEN`；分享連結改用 `#token=…`（fragment 不會送到伺服器）或手動輸入，舊 `?token=` 連結前端已不採用。
+
+## 安全加固（2026-12-22）
+
+- 每頁 CSP：`default-src 'none'` 起頭，逐頁放行所需的 `script-src`／`style-src`／`connect-src`／`worker-src` 等來源；
+  `img-src` 全站只允許 `'self' data: blob:`，防止以圖片請求外送資料。因各頁有 inline script／style，`script-src`／`style-src` 仍需 `'unsafe-inline'`；
+  wasm 工具另加 `'wasm-unsafe-eval'`。網路測速的 `connect-src` 維持 `https:`（需探測任意自訂網站），但 `script-src` 已收緊為只允許 Cloudflare 測速站。
+  PDF 工具補上 Tesseract.js 預設的 jsDelivr 來源、圖片 AI 去背補上模型來源 `staticimgly.com`（先前 `connect-src` 未放行，這兩個功能原本會被擋）。
+- Service Worker 不攔截、不快取網址帶 `token`／`key` 等敏感參數的請求；版本 bump 會清掉舊快取。
+- CDN 版本全釘死完整版本（ruff `0.14.9`、clang-format `22.1.8`、國旗字型 `0.1.10`），同套件雙版本統一
+  （web-tree-sitter 統一 `0.20.8`，與 tree-sitter-wasms `0.1.11` 語法檔相容）；`tests/security.test.mjs` 會擋下浮動版本與 CSP 退化。
