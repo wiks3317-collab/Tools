@@ -1,7 +1,7 @@
 {
   "name": "小工具集",
   "short_name": "小工具集",
-  "description": "18 個日常小工具，開瀏覽器就能用，不用安裝任何東西。",
+  "description": "19 個日常小工具，開瀏覽器就能用，不用安裝任何東西。",
   "lang": "zh-Hant",
   "start_url": "index.html",
   "scope": "./",
