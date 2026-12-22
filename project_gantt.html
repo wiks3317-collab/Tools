@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>專案管理與甘特圖｜小工具集</title>
+<script src="common.js?v=20261222c"></script><link rel="stylesheet" href="style.css?v=20261222c">
+<style>
+.wrap{max-width:1500px}.toolbar,.rowline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.toolbar{margin:12px 0}.toolbar button,.toolbar select{width:auto}.layout{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:14px}.field label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}.field input,.field select,.field textarea{width:100%;min-width:0}.field textarea{min-height:68px}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat{background:var(--gut);border-radius:8px;padding:10px}.stat b{display:block;font-size:20px}.task-list{display:grid;gap:8px}.task{border:1px solid var(--bd);border-radius:8px;padding:9px}.task-top{display:flex;justify-content:space-between;gap:8px}.task small{color:var(--mut)}.task-actions{display:flex;gap:5px}.task-actions button{padding:3px 8px;font-size:12px}.gantt-wrap{overflow:auto;border:1px solid var(--bd);border-radius:8px}.gantt{min-width:780px}.g-head,.g-row{display:grid;grid-template-columns:220px minmax(560px,1fr)}.g-head{position:sticky;top:0;background:var(--gut);z-index:2;border-bottom:1px solid var(--bd)}.g-name,.g-track{padding:8px;border-bottom:1px solid var(--bd);font-size:12px}.g-track{position:relative;background-image:linear-gradient(to right,var(--bd) 1px,transparent 1px);background-size:calc(100% / var(--days)) 100%}.g-month{display:flex;justify-content:space-between;color:var(--mut);font-size:11px}.bar{position:absolute;top:10px;height:18px;border-radius:5px;background:var(--pri);min-width:4px;overflow:hidden}.bar span{display:block;height:100%;background:color-mix(in srgb,var(--pri) 58%,#fff);opacity:.7}.today{position:absolute;top:0;bottom:0;border-left:2px dashed #d97706;z-index:1}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut)}.muted{color:var(--mut)}.danger{color:#b94a3f}.empty{padding:30px;text-align:center;color:var(--mut)}@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}}@media(max-width:480px){.stats{grid-template-columns:1fr 1fr}.g-head,.g-row{grid-template-columns:150px minmax(560px,1fr)}}
+</style>
+</head>
+<body><div class="wrap">
+<header><div><a class="back" href="index.html">← 返回工具首頁</a><h1>專案管理與甘特圖</h1><p class="sub">管理專案、任務、里程碑與時程。資料預設只保存在目前瀏覽器，可匯出備份或分享檔案。</p></div><div class="themes" id="themes">主題：</div></header>
+<div class="toolbar"><select id="projectSelect" aria-label="選擇專案"></select><button class="pri" id="newProject">新增專案</button><button id="editProject">編輯專案</button><button id="export">匯出 JSON</button><button id="importBtn">匯入 JSON</button><input id="importFile" type="file" accept=".json,application/json" hidden><button id="csv">匯出任務 CSV</button></div>
+<div id="projectInfo"></div>
+<div class="layout">
+<section><h2 id="formTitle">新增任務</h2><form id="taskForm">
+<div class="field"><label for="taskName">任務名稱 *</label><input id="taskName" required maxlength="100" placeholder="例如：需求確認與規格書"></div>
+<div class="field"><label for="taskOwner">負責人</label><input id="taskOwner" maxlength="60" placeholder="例如：專案窗口"></div>
+<div class="rowline"><div class="field" style="flex:1"><label for="start">開始日期</label><input id="start" type="date" required></div><div class="field" style="flex:1"><label for="end">結束日期</label><input id="end" type="date" required></div></div>
+<div class="rowline"><div class="field" style="flex:1"><label for="progress">完成度 (%)</label><input id="progress" type="number" min="0" max="100" value="0"></div><div class="field" style="flex:1"><label for="status">狀態</label><select id="status"><option>未開始</option><option>進行中</option><option>待確認</option><option>已完成</option><option>暫停</option></select></div></div>
+<div class="field"><label for="milestone">類型</label><select id="milestone"><option value="task">一般任務</option><option value="milestone">里程碑</option></select></div>
+<div class="field"><label for="notes">備註</label><textarea id="notes" maxlength="1000" placeholder="工作內容、交付成果或注意事項"></textarea></div>
+<div class="toolbar"><button class="pri" type="submit">儲存任務</button><button type="button" id="cancelEdit" hidden>取消編輯</button></div>
+</form><hr><h2>任務清單</h2><div class="task-list" id="taskList"></div></section>
+<section><div class="rowline" style="justify-content:space-between"><h2>專案總覽與甘特圖</h2><div class="rowline"><label class="muted" for="scale">時間尺度</label><select id="scale"><option value="day">日</option><option value="week" selected>週</option><option value="month">月</option></select></div></div>
+<div class="stats" id="stats"></div><div class="legend" style="margin:12px 0"><span>■ 一般任務</span><span>◆ 里程碑</span><span>┆ 今天</span></div><div class="gantt-wrap"><div class="gantt" id="gantt"></div></div>
+<p class="muted" style="font-size:12px;margin-top:10px">提示：甘特圖依任務日期自動排程；此版本先提供任務日期與完成度編輯，後續階段再加入拖曳調整、相依任務與協作權限。</p></section>
+</div></div>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),KEY='tools-project-gantt-v1';
+const uid=()=>Math.random().toString(36).slice(2,10);
+const iso=d=>{const x=new Date(d);return new Date(x.getTime()-x.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const today=iso(new Date());
+let data;try{data=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+if(!data||!Array.isArray(data.projects))data={projects:[{id:uid(),name:'我的第一個專案',description:'可在此管理工作項目與時程。',tasks:[]}]};
+let current=data.projects[0]?.id,editing=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){Tools.toast('儲存失敗：瀏覽器儲存空間可能不足',{kind:'warn'});return false}};
+const project=()=>data.projects.find(p=>p.id===current);
+const esc=s=>Tools.esc(s??'');
+function refreshSelect(){ $('projectSelect').innerHTML=data.projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');$('projectSelect').value=current||'';}
+function render(){
+const p=project();if(!p)return;
+refreshSelect();$('projectInfo').innerHTML='<p class="muted">'+esc(p.description||'尚未填寫專案說明')+'</p>';
+const ts=p.tasks||[],avg=ts.length?Math.round(ts.reduce((a,t)=>a+Number(t.progress||0),0)/ts.length):0,done=ts.filter(t=>t.status==='已完成').length;
+$('stats').innerHTML='<div class="stat"><small>任務數</small><b>'+ts.length+'</b></div><div class="stat"><small>完成任務</small><b>'+done+'</b></div><div class="stat"><small>平均完成度</small><b>'+avg+'%</b></div>';
+$('taskList').innerHTML=ts.length?ts.slice().sort((a,b)=>a.start.localeCompare(b.start)).map(t=>'<div class="task"><div class="task-top"><strong>'+ (t.type==='milestone'?'◆ ':'')+esc(t.name)+'</strong><span class="muted">'+Number(t.progress||0)+'%</span></div><small>'+esc(t.start)+' → '+esc(t.end)+' · '+esc(t.owner||'未指派')+' · '+esc(t.status)+'</small><div class="task-actions"><button data-edit="'+esc(t.id)+'">編輯</button><button data-del="'+esc(t.id)+'">刪除</button></div></div>').join(''):'<div class="empty">尚無任務，先從左側新增一筆。</div>';
+renderGantt(ts);
+}
+function renderGantt(ts){
+const el=$('gantt');if(!ts.length){el.innerHTML='<div class="empty">新增任務後，這裡會自動產生甘特圖。</div>';return}
+const min=Math.min(...ts.map(t=>Date.parse(t.start+'T00:00:00'))),max=Math.max(...ts.map(t=>Date.parse(t.end+'T00:00:00'))),day=86400000;
+const from=new Date(min);from.setDate(from.getDate()-3);const to=new Date(max);to.setDate(to.getDate()+4);
+const days=Math.max(7,Math.round((to-from)/day)),scale=$('scale').value;
+const step=scale==='day'?1:scale==='week'?7:30,cols=Math.ceil(days/step),width=cols*step;
+const labels=Array.from({length:cols},(_,i)=>{const d=new Date(from.getTime()+i*step*day);return '<span>'+esc(scale==='month'?d.getFullYear()+'/'+(d.getMonth()+1):scale==='week'?((d.getMonth()+1)+'/'+d.getDate()):((d.getMonth()+1)+'/'+d.getDate()))+'</span>'}).join('');
+const rows=ts.slice().sort((a,b)=>a.start.localeCompare(b.start)).map(t=>{
+const a=Math.max(0,(Date.parse(t.start+'T00:00:00')-from)/day),b=Math.max(a+1,(Date.parse(t.end+'T00:00:00')-from)/day+1),left=a/days*100,w=(b-a)/days*100;
+return '<div class="g-row"><div class="g-name">'+(t.type==='milestone'?'◆ ':'')+esc(t.name)+'<br><small class="muted">'+esc(t.owner||'未指派')+'</small></div><div class="g-track" style="--days:'+days+'"><div class="bar" title="'+esc(t.name)+'：'+t.progress+'%" style="left:'+left+'%;width:'+w+'%"><span style="width:'+Math.max(0,Math.min(100,Number(t.progress)||0))+'%"></span></div></div></div>';
+}).join('');
+const td=(Date.parse(today+'T00:00:00')-from)/day;
+el.innerHTML='<div class="g-head"><div class="g-name">任務／負責人</div><div class="g-track" style="--days:'+days+'"><div class="g-month">'+labels+'</div></div></div>'+rows;
+if(td>=0&&td<=days){el.querySelectorAll('.g-track').forEach(track=>{const line=document.createElement('i');line.className='today';line.style.left=(td/days*100)+'%';track.appendChild(line)})}
+}
+function clearForm(){editing=null;$('taskForm').reset();$('progress').value=0;$('formTitle').textContent='新增任務';$('cancelEdit').hidden=true;$('start').value=today;$('end').value=today}
+$('taskForm').addEventListener('submit',e=>{e.preventDefault();const s=$('start').value,en=$('end').value;if(en<s){Tools.toast('結束日期不可早於開始日期',{kind:'warn'});return}
+const t={id:editing||uid(),name:$('taskName').value.trim(),owner:$('taskOwner').value.trim(),start:s,end:en,progress:Number($('progress').value),status:$('status').value,type:$('milestone').value,notes:$('notes').value.trim()};
+if(!t.name)return;const p=project();p.tasks=p.tasks||[];const i=p.tasks.findIndex(x=>x.id===editing);if(i>=0)p.tasks[i]=t;else p.tasks.push(t);save();clearForm();render();Tools.toast('任務已儲存')});
+$('taskList').addEventListener('click',e=>{const ed=e.target.closest('[data-edit]'),del=e.target.closest('[data-del]');if(ed){const t=project().tasks.find(x=>x.id===ed.dataset.edit);if(!t)return;editing=t.id;for(const k of ['taskName','taskOwner','start','end','progress','status','notes'])$(k).value=t[k==='taskName'?'name':k==='taskOwner'?'owner':k]??'';$('milestone').value=t.type||'task';$('formTitle').textContent='編輯任務';$('cancelEdit').hidden=false;window.scrollTo({top:0,behavior:'smooth'})}if(del&&confirm('確定刪除此任務？')){project().tasks=project().tasks.filter(t=>t.id!==del.dataset.del);save();render()}});
+$('cancelEdit').onclick=clearForm;
+$('projectSelect').onchange=e=>{current=e.target.value;clearForm();render()};
+$('newProject').onclick=()=>{const name=prompt('請輸入專案名稱');if(!name?.trim())return;const p={id:uid(),name:name.trim(),description:'',tasks:[]};data.projects.push(p);current=p.id;save();render()};
+$('editProject').onclick=()=>{const p=project(),name=prompt('專案名稱',p.name);if(name===null)return;if(!name.trim())return Tools.toast('專案名稱不可空白',{kind:'warn'});const desc=prompt('專案說明',p.description||'');if(desc===null)return;p.name=name.trim();p.description=desc;save();render()};
+$('scale').onchange=()=>renderGantt(project().tasks||[]);
+$('export').onclick=()=>Tools.download(JSON.stringify(data,null,2),'專案管理備份.json','application/json');
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!v||!Array.isArray(v.projects)||v.projects.some(p=>!p.id||!p.name||!Array.isArray(p.tasks)))throw Error('格式不正確');if(!confirm('匯入會取代目前這個瀏覽器的專案資料，確定繼續？'))return;data=v;current=data.projects[0]?.id;save();clearForm();render();Tools.toast('匯入完成')}catch(err){Tools.toast('匯入失敗：'+err.message,{kind:'warn'})}finally{e.target.value=''}};
+$('csv').onclick=()=>{const rows=[['專案','任務','負責人','開始日期','結束日期','完成度','狀態','類型','備註']];data.projects.forEach(p=>(p.tasks||[]).forEach(t=>rows.push([p.name,t.name,t.owner,t.start,t.end,t.progress,t.status,t.type,t.notes])));const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');Tools.download(csv,'專案任務.csv','text/csv;charset=utf-8')};
+clearForm();render();
+})();
+</script></body></html>
