@@ -1,8 +1,8 @@
-# Tools repo 的 CI workflow（新版）。
-# 使用方式：把本檔內容整份複製到 repo 的 .github/workflows/ci.yml（覆蓋舊版）後 commit。
-# 主代理無 workflows 權限、無法代推，故需由 repo 擁有者手動放置。
-# 內容：既有語法/本地連結/重複 id 檢查 + 單元測試 + 工具清單一致性 + CDN 清單 + 郵遞區號資料。
-# actions 以完整 commit SHA pin（註解標版本），更新時請一併換 SHA。
+# Tools 加固版 CI：整份複製到 Tools repo 的 .github/workflows/ci.yml 覆蓋舊版後 commit。
+# 現況：repo 內 ci.yml 已有 permissions contents: read、actions SHA 釘版、persist-credentials: false；
+# 本檔與現行版差異只有檔頭註解與 concurrency 改為「只取消 PR 的舊 run」（main push 不互相取消）。
+# 不貼也不影響加固程度；要貼就整份覆蓋。檢查邏輯與現行版相同，未改。
+# 內容：語法/本地連結/重複 id 檢查 + 單元測試 + 工具清單一致性 + CDN 清單 + 郵遞區號資料。
 
 name: CI
 
@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
