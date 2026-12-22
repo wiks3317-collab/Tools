@@ -13,7 +13,7 @@
 </head>
 <body><div class="wrap">
 <header><div><a class="back" href="index.html">← 返回工具首頁</a><h1>專案管理與甘特圖</h1><p class="sub">管理專案、任務、里程碑與時程。資料預設只保存在目前瀏覽器，可匯出備份或分享檔案。</p></div><div class="themes" id="themes">主題：</div></header>
-<div class="toolbar"><select id="projectSelect" aria-label="選擇專案"></select><button class="pri" id="newProject">新增專案</button><button id="editProject">編輯專案</button><button id="deleteProject" class="danger">刪除專案</button><button id="export">匯出 JSON</button><button id="importBtn">匯入 JSON</button><input id="importFile" type="file" accept=".json,application/json" hidden><button id="csv">匯出任務 CSV</button></div>
+<div class="toolbar"><select id="projectSelect" aria-label="選擇專案"></select><button class="pri" id="newProject">新增專案</button><button id="editProject">編輯專案</button><button id="deleteProject" class="danger">刪除專案</button><button id="export">匯出 JSON</button><button id="importBtn">匯入 JSON</button><input id="importFile" type="file" accept=".json,application/json" hidden><button id="pngExport">匯出甘特圖 PNG</button><button id="pdfExport">匯出甘特圖 PDF</button><button id="csv">匯出任務 CSV</button></div>
 <div id="projectInfo"></div>
 <div class="layout">
 <section><h2 id="formTitle">新增任務</h2><form id="taskForm">
@@ -81,6 +81,22 @@ $('scale').onchange=()=>renderGantt(project().tasks||[]);
 $('export').onclick=()=>Tools.download(JSON.stringify(data,null,2),'專案管理備份.json','application/json');
 $('importBtn').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!v||!Array.isArray(v.projects)||v.projects.some(p=>!p.id||!p.name||!Array.isArray(p.tasks)))throw Error('格式不正確');if(!confirm('匯入會取代目前這個瀏覽器的專案資料，確定繼續？'))return;data=v;current=data.projects[0]?.id;save();clearForm();render();Tools.toast('匯入完成')}catch(err){Tools.toast('匯入失敗：'+err.message,{kind:'warn'})}finally{e.target.value=''}};
+
+function buildGanttSvg(){
+ const p=project(),ts=(p?.tasks||[]).slice().sort((a,b)=>a.start.localeCompare(b.start));
+ if(!ts.length){Tools.toast('目前沒有任務可供匯出',{kind:'warn'});return null}
+ const day=86400000,parse=d=>new Date(d+'T00:00:00Z').getTime();
+ const min=Math.min(...ts.map(t=>parse(t.start))),max=Math.max(...ts.map(t=>parse(t.end)));
+ const from=min-3*day,to=max+4*day,total=Math.max(7,Math.round((to-from)/day));
+ const left=440,top=112,rowH=48,chartW=1500,width=left+chartW+40,height=top+ts.length*rowH+50;
+ const escSvg=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+ let out=[`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#fff"/><text x="28" y="42" font-size="28" font-weight="700" fill="#182230">${escSvg(p.name)}｜甘特圖</text><text x="28" y="72" font-size="15" fill="#667085">匯出日期：${today}　任務數：${ts.length}</text><text x="28" y="101" font-size="15" font-weight="700" fill="#344054">任務／負責人</text>`];
+ const monthSeen=new Set();
+ for(let i=0;i<total;i++){const d=new Date(from+i*day),x=left+i/total*chartW,key=d.getUTCFullYear()+'/'+(d.getUTCMonth()+1);out.push(`<line x1="${x}" y1="${top-12}" x2="${x}" y2="${height-28}" stroke="#e4e7ec"/>`);if(!monthSeen.has(key)){monthSeen.add(key);out.push(`<text x="${x+3}" y="100" font-size="13" fill="#475467">${key}</text>`)}}
+ ts.forEach((t,i)=>{const y=top+i*rowH,a=(parse(t.start)-from)/day,b=(parse(t.end)-from)/day+1,x=left+a/total*chartW,w=Math.max(5,(b-a)/total*chartW),pct=Math.max(0,Math.min(100,Number(t.progress)||0));out.push(`<rect x="20" y="${y}" width="${width-40}" height="${rowH}" fill="${i%2?'#f9fafb':'#fff'}"/><text x="28" y="${y+19}" font-size="15" font-weight="600" fill="#182230">${t.type==='milestone'?'◆ ':''}${escSvg(t.name)}</text><text x="28" y="${y+37}" font-size="12" fill="#667085">${escSvg(t.owner||'未指派')}　${escSvg(t.start)}～${escSvg(t.end)}　${pct}%</text><rect x="${x}" y="${y+13}" width="${w}" height="22" rx="5" fill="${t.type==='milestone'?'#d97706':'#3478c8'}"/><rect x="${x}" y="${y+13}" width="${w*pct/100}" height="22" rx="5" fill="#80b4ed"/><line x1="20" y1="${y+rowH}" x2="${width-20}" y2="${y+rowH}" stroke="#eaecf0"/>`)});out.push('</svg>');return {svg:out.join(''),name:p.name};
+}
+$('pngExport').onclick=()=>{const chart=buildGanttSvg();if(!chart)return;const blob=new Blob([chart.svg],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob),img=new Image();img.onload=()=>{const scale=2,canvas=document.createElement('canvas');canvas.width=img.width*scale;canvas.height=img.height*scale;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);canvas.toBlob(b=>{if(!b){Tools.toast('圖片產生失敗',{kind:'warn'});return}const a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=(chart.name||'專案')+'_甘特圖.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)},'image/png')};img.onerror=()=>{URL.revokeObjectURL(url);Tools.toast('圖片轉換失敗，請稍後再試',{kind:'warn'})};img.src=url};
+$('pdfExport').onclick=()=>{const chart=buildGanttSvg();if(!chart)return;const w=window.open('','_blank');if(!w){Tools.toast('瀏覽器封鎖了列印視窗，請允許此網站開啟彈出視窗',{kind:'warn'});return}w.document.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>'+Tools.esc(chart.name)+' 甘特圖</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,"Microsoft JhengHei",sans-serif;margin:0}svg{width:100%;height:auto;max-height:180mm;object-fit:contain}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>'+chart.svg+'<script>window.onload=()=>setTimeout(()=>window.print(),300)<\\/script></body></html>');w.document.close()};
 $('csv').onclick=()=>{const rows=[['專案','任務','負責人','開始日期','結束日期','完成度','狀態','類型','備註']];data.projects.forEach(p=>(p.tasks||[]).forEach(t=>rows.push([p.name,t.name,t.owner,t.start,t.end,t.progress,t.status,t.type,t.notes])));const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');Tools.download(csv,'專案任務.csv','text/csv;charset=utf-8')};
 clearForm();render();
 })();
