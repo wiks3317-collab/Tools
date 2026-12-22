@@ -6,8 +6,8 @@
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",
-  "theme_color": "#2b313c",
-  "background_color": "#2b313c",
+  "theme_color": "#fafaf9",
+  "background_color": "#fafaf9",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
