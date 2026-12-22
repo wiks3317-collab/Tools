@@ -49,12 +49,8 @@ test('CDN 版本全釘死完整版本、同套件不雙版本', () => {
     assert.equal(vers.size, 1, `${pkg} 有雙版本：${[...vers].join('、')}`);
 });
 
-test('drive：金鑰只走 POST body、不進 URL；?token= 不採用', () => {
+test('drive：後端維持 GET 介面（使用者決定不改後端），#token= 可用', () => {
   const html = read('drive_tool.html');
-  assert.match(html, /method: 'POST'/);
-  assert.match(html, /body: JSON\.stringify\(payload\)/);
-  assert.ok(!/API_URL \+|url \+= '\?'|encodeURIComponent\(v\)/.test(html), '不可再把參數組進 URL query');
-  assert.ok(!html.includes("params.get('token')"), '?token= 不可再被讀取採用');
   assert.ok(html.includes("hashParams.get('token')"), '#token= 仍可使用');
 });
 
