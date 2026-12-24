@@ -1252,3 +1252,37 @@ select,
 textarea {
   font-size: 16px;
 }
+
+/* ===== 6 風格層（data-style，正交於 data-theme 明暗/色彩主題） ===== */
+:root{--radius-card:12px;--radius-btn:8px;--bw:1px;--card-shadow:none}
+.card,.tool-card,section.card{border-radius:var(--radius-card);border-width:var(--bw);box-shadow:var(--card-shadow)}
+button,.btn{border-radius:var(--radius-btn)}
+html[data-style='cute']{--bg:#fff7f3;--card:#ffffff;--fg:#59404f;--ink:#59404f;--mut:#7d5f70;--bd:#f3d7e2;--gut:#fff0f5;--emp:#fff0f5;--pri:#c2255c;--prifg:#fff;--link:#c2255c;--radius-card:24px;--radius-btn:999px;--card-shadow:0 6px 20px rgba(214,90,130,.14)}
+html[data-style='tech']{--bg:#010102;--card:#0f1011;--fg:#f7f8f8;--ink:#f7f8f8;--mut:#8a8f98;--bd:#23252a;--gut:#141516;--emp:#141516;--pri:#5e6ad2;--prifg:#fff;--link:#828fff;--radius-card:8px;--radius-btn:6px;color-scheme:dark}
+html[data-style='tech'] body{background-image:linear-gradient(rgba(94,106,210,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(94,106,210,.07) 1px,transparent 1px);background-size:32px 32px}
+html[data-style='literary']{--bg:#fbf9f4;--card:#ffffff;--fg:#222222;--ink:#222222;--mut:#6a6a6a;--bd:#dddddd;--gut:#f7f3ec;--emp:#f7f3ec;--pri:#211922;--prifg:#fff;--link:#c13515;--radius-card:14px;--radius-btn:999px;--card-shadow:0 2px 8px rgba(0,0,0,.06)}
+html[data-style='industrial']{--bg:#f0f0fa;--card:#ffffff;--fg:#111111;--ink:#000;--mut:#444;--bd:#111111;--gut:#e8e8f2;--emp:#e8e8f2;--pri:#111111;--prifg:#fff;--link:#111;--radius-card:0px;--radius-btn:999px;--bw:2.5px;--card-shadow:6px 6px 0 rgba(0,0,0,.85)}
+html[data-style='minimal']{--bg:#f6f5f4;--card:#ffffff;--fg:#37352f;--ink:#1a1a1a;--mut:#5d5b54;--bd:#e5e3df;--gut:#f1efec;--emp:#f1efec;--pri:#5645d4;--prifg:#fff;--link:#5645d4;--radius-card:12px;--radius-btn:8px}
+html[data-style='retro']{--bg:#f2f0eb;--card:#fffdf7;--fg:#2e2a24;--ink:#1e3a2f;--mut:#6b6252;--bd:#2e2a24;--gut:#edebe9;--emp:#edebe9;--pri:#006241;--prifg:#fff;--link:#006241;--radius-card:18px;--radius-btn:12px;--bw:2px;--card-shadow:5px 5px 0 rgba(0,98,65,.35)}
+html[data-style='retro'] body{background-image:radial-gradient(rgba(203,162,88,.35) 1.5px,transparent 1.5px);background-size:22px 22px}
+/* 深色主題下各風格深色變體 */
+html[data-style='cute'][data-theme='dark'],html[data-style='cute'][data-theme='ocean'],html[data-style='cute'][data-theme='dracula']{--bg:#2b2430;--card:#372f3d;--fg:#f6e8ef;--ink:#f6e8ef;--mut:#c9a8bb;--bd:#4a3f52;--gut:#322a38;--emp:#322a38;--pri:#f28bb4;--prifg:#2b2430;--link:#f28bb4}
+html[data-style='literary'][data-theme='dark'],html[data-style='literary'][data-theme='ocean'],html[data-style='literary'][data-theme='dracula']{--bg:#262622;--card:#2f2f2b;--fg:#f2efe9;--ink:#f2efe9;--mut:#b8b2a6;--bd:#45453f;--gut:#2b2b27;--emp:#2b2b27;--pri:#f2efe9;--prifg:#262622;--link:#e88a6a}
+html[data-style='industrial'][data-theme='dark'],html[data-style='industrial'][data-theme='ocean'],html[data-style='industrial'][data-theme='dracula']{--bg:#000;--card:#0a0a0a;--fg:#fff;--ink:#fff;--mut:#bbb;--bd:#fff;--gut:#161616;--emp:#161616;--pri:#fff;--prifg:#000;--link:#fff;--card-shadow:6px 6px 0 rgba(255,255,255,.85)}
+html[data-style='minimal'][data-theme='dark'],html[data-style='minimal'][data-theme='ocean'],html[data-style='minimal'][data-theme='dracula']{--bg:#191919;--card:#202020;--fg:#e8e6e3;--ink:#fff;--mut:#a8a49e;--bd:#37352f;--gut:#262626;--emp:#262626;--pri:#8b7ff0;--prifg:#191919;--link:#b3a6f5}
+html[data-style='retro'][data-theme='dark'],html[data-style='retro'][data-theme='ocean'],html[data-style='retro'][data-theme='dracula']{--bg:#1d2b24;--card:#26362d;--fg:#f2f0eb;--ink:#f2f0eb;--mut:#b9c4ba;--bd:#cba258;--gut:#223129;--emp:#223129;--pri:#cba258;--prifg:#1d2b24;--link:#cba258;--card-shadow:5px 5px 0 rgba(203,162,88,.4)}
+@media (prefers-color-scheme:dark){
+ html[data-style='cute']:not([data-theme]){--bg:#2b2430;--card:#372f3d;--fg:#f6e8ef;--ink:#f6e8ef;--mut:#c9a8bb;--bd:#4a3f52;--gut:#322a38;--emp:#322a38;--pri:#f28bb4;--prifg:#2b2430;--link:#f28bb4}
+ html[data-style='minimal']:not([data-theme]){--bg:#191919;--card:#202020;--fg:#e8e6e3;--ink:#fff;--mut:#a8a49e;--bd:#37352f;--gut:#262626;--emp:#262626;--pri:#8b7ff0;--prifg:#191919;--link:#b3a6f5}
+ html[data-style='industrial']:not([data-theme]){--bg:#000;--card:#0a0a0a;--fg:#fff;--ink:#fff;--mut:#bbb;--bd:#fff;--gut:#161616;--emp:#161616;--pri:#fff;--prifg:#000;--link:#fff}
+ html[data-style='literary']:not([data-theme]){--bg:#262622;--card:#2f2f2b;--fg:#f2efe9;--ink:#f2efe9;--mut:#b8b2a6;--bd:#45453f;--gut:#2b2b27;--emp:#2b2b27;--pri:#f2efe9;--prifg:#262622;--link:#e88a6a}
+ html[data-style='retro']:not([data-theme]){--bg:#1d2b24;--card:#26362d;--fg:#f2f0eb;--ink:#f2f0eb;--mut:#b9c4ba;--bd:#cba258;--gut:#223129;--emp:#223129;--pri:#cba258;--prifg:#1d2b24;--link:#cba258}
+}
+/* 調色盤切換器 */
+#styleToggle{position:fixed;top:12px;right:12px;z-index:999;width:44px;height:44px;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--fg);font-size:20px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+#styleMenu{position:fixed;top:62px;right:12px;z-index:999;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:14px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);display:none;min-width:170px}
+#styleMenu.open{display:block}
+#styleMenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 10px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left;border-radius:10px}
+#styleMenu button[aria-checked='true']{outline:2px solid var(--pri)}
+#styleMenu .chip{width:22px;height:22px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.15)}
+body.embedded #styleToggle,body.embedded #styleMenu{display:none}
