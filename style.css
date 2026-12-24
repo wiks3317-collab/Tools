@@ -1278,9 +1278,10 @@ html[data-style='retro'][data-theme='dark'],html[data-style='retro'][data-theme=
  html[data-style='literary']:not([data-theme]){--bg:#262622;--card:#2f2f2b;--fg:#f2efe9;--ink:#f2efe9;--mut:#b8b2a6;--bd:#45453f;--gut:#2b2b27;--emp:#2b2b27;--pri:#f2efe9;--prifg:#262622;--link:#e88a6a}
  html[data-style='retro']:not([data-theme]){--bg:#1d2b24;--card:#26362d;--fg:#f2f0eb;--ink:#f2f0eb;--mut:#b9c4ba;--bd:#cba258;--gut:#223129;--emp:#223129;--pri:#cba258;--prifg:#1d2b24;--link:#cba258}
 }
-/* 調色盤切換器 */
-#styleToggle{position:fixed;top:12px;right:12px;z-index:999;width:44px;height:44px;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--fg);font-size:20px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.15)}
-#styleMenu{position:fixed;top:62px;right:12px;z-index:999;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:14px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);display:none;min-width:170px}
+/* 調色盤切換器：top/right 吃頁面留白 token，與頂欄上緣及左右留白對齊；
+   padding/line-height 必須歸零，否則全域 button 的 7px/14px padding 會把內容盒壓到 14px 寬、icon 溢出偏移 */
+#styleToggle{position:fixed;top:var(--pad-top);right:var(--pad-x);z-index:999;width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;margin:0;line-height:1;text-align:center;border-radius:50%;border:var(--bw) solid var(--bd);background:var(--card);color:var(--fg);font-size:20px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+#styleMenu{position:fixed;top:calc(var(--pad-top) + 50px);right:var(--pad-x);z-index:999;background:var(--card);color:var(--fg);border:var(--bw) solid var(--bd);border-radius:14px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);display:none;min-width:170px}
 #styleMenu.open{display:block}
 #styleMenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 10px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left;border-radius:10px}
 #styleMenu button[aria-checked='true']{outline:2px solid var(--pri)}
