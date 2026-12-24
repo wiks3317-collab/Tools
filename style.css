@@ -1286,3 +1286,19 @@ html[data-style='retro'][data-theme='dark'],html[data-style='retro'][data-theme=
 #styleMenu button[aria-checked='true']{outline:2px solid var(--pri)}
 #styleMenu .chip{width:22px;height:22px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.15)}
 body.embedded #styleToggle,body.embedded #styleMenu{display:none}
+
+/* ===== 圓角統一收尾：所有互動元素吃風格 token ===== */
+:root{--radius-input:8px;--radius-chip:6px}
+html[data-style='cute']{--radius-input:14px;--radius-chip:999px}
+html[data-style='tech']{--radius-input:6px;--radius-chip:999px}
+html[data-style='literary']{--radius-input:8px;--radius-chip:999px}
+html[data-style='industrial']{--radius-btn:32px;--radius-input:0px;--radius-chip:0px}
+html[data-style='minimal']{--radius-input:8px;--radius-chip:6px}
+html[data-style='retro']{--radius-input:12px;--radius-chip:999px}
+html[data-style] button,html[data-style] .btn,html[data-style] input[type='button'],html[data-style] input[type='submit'],html[data-style] input[type='reset'],html[data-style] a.btn,html[data-style] .chip-btn,html[data-style] summary{border-radius:var(--radius-btn)}
+html[data-style] input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='button']):not([type='submit']):not([type='reset']):not([type='hidden']),html[data-style] select,html[data-style] textarea{border-radius:var(--radius-input)}
+html[data-style] .chip,html[data-style] .tag,html[data-style] .badge{border-radius:var(--radius-chip)}
+html[data-style] .tool,html[data-style] .privacy,html[data-style] .warn,html[data-style] details.advanced,html[data-style] #statusList,html[data-style] #previewText,html[data-style] .tw,html[data-style] #toast,html[data-style] .pc,html[data-style] .e,html[data-style] .num{border-radius:var(--radius-card)}
+html[data-style] #styleToggle{border-radius:var(--radius-btn)}
+html[data-style] #styleMenu{border-radius:var(--radius-card)}
+html[data-style] #styleMenu button{border-radius:var(--radius-btn)}
