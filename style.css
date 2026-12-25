@@ -1303,3 +1303,11 @@ html[data-style] .tool,html[data-style] .privacy,html[data-style] .warn,html[dat
 html[data-style] #styleToggle{border-radius:var(--radius-btn)}
 html[data-style] #styleMenu{border-radius:var(--radius-card)}
 html[data-style] #styleMenu button{border-radius:var(--radius-btn)}
+
+/* 中寬度（641–1290px）內容欄貼齊視窗右緣，固定定位的調色盤會蓋住色票列；
+   給色票列留出調色盤寬度（44px＋間距），避免最後幾個色票點不到 */
+@media (min-width: 641px) and (max-width: 1290px) {
+  .themes {
+    margin-right: 56px;
+  }
+}
