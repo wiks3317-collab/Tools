@@ -233,7 +233,7 @@
   /* PWA：註冊 Service Worker（僅 http/https；file:// 跳過）。更新策略見 sw.js（network-first，不卡舊版）。 */
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.register('sw.js').then(reg=>{reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{});});}).catch(() => {});
     });
   }
 
