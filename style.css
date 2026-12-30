@@ -1313,3 +1313,6 @@ html[data-style] #styleMenu button{border-radius:var(--radius-btn)}
 }
 
 .pwa-reload-btn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:48px;height:48px;border-radius:50%;border:1px solid var(--line,#ddd);background:var(--panel,#fff);color:var(--accent,#333);font-size:24px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer}
+
+.pwa-reload-btn{display:grid;place-items:center;padding:0}
+.pwa-reload-btn svg{display:block}
