@@ -237,6 +237,16 @@
     });
   }
 
+  /* PWA standalone 沒有瀏覽器重新整理鈕：浮動按鈕 */
+  if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) {
+    const reloadBtn = document.createElement('button');
+    reloadBtn.type = 'button'; reloadBtn.className = 'pwa-reload-btn'; reloadBtn.textContent = '↻';
+    reloadBtn.setAttribute('aria-label', '重新整理'); reloadBtn.title = '重新整理';
+    reloadBtn.addEventListener('click', () => location.reload());
+    document.addEventListener('DOMContentLoaded', () => document.body.append(reloadBtn));
+    if (document.body) document.body.append(reloadBtn);
+  }
+
   /* ---- 格式化 ---- */
   T.fmt = {
     pad2,
