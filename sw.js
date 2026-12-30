@@ -5,7 +5,7 @@
    - 其他跨來源（測速、標案、匯率、雲端硬碟 API 等即時資料）：不快取，直接連網。
    - 網址帶敏感參數（token／key 等）：完全不攔截、不快取，避免金鑰留在 Cache Storage。
    改版時 bump VERSION，舊快取會在 activate 時清掉。 */
-const VERSION = '20261230a';
+const VERSION = '20261230b';
 const SHELL_CACHE = 'tools-shell-' + VERSION;
 const CDN_CACHE = 'tools-cdn-' + VERSION;
 const PAGES = [
@@ -14,7 +14,7 @@ const PAGES = [
   'pcc_tool.html', 'office_font_tool.html', 'code_formatter.html', 'speed_tool.html',
   'drive_tool.html', 'zip_tool.html', 'password_tool.html', 'id_tool.html', 'text_tool.html',
   '404.html', 'common.js?v=' + VERSION, 'style.css?v=' + VERSION,
-  'manifest.webmanifest', 'icon.svg',
+  'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
 ];
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'unpkg.com', 'esm.sh'];
 
