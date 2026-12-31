@@ -50,7 +50,7 @@ test('CDN 版本全釘死完整版本、同套件不雙版本', () => {
 });
 
 test('drive：後端維持 GET 介面（使用者決定不改後端），#token= 可用', () => {
-  const html = read('drive_tool.html');
+  const html = read('drive_tool.html') + read('drive_tool-1.js');
   assert.ok(html.includes("hashParams.get('token')"), '#token= 仍可使用');
 });
 

@@ -3,14 +3,16 @@
    CI 掛載：workflow 內容見 repo 外的 tools-ci.yml（需由 repo 擁有者手動放入 .github/workflows/ci.yml），其中以 `node --test tests/*.test.mjs` 執行（注意 `node --test tests/` 在新版 Node 會把目錄當模組而失敗）。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 function loadPure(file, names, tag = 'PURE') {
-  const html = readFileSync(join(root, file), 'utf8');
+  const base = file.replace(/\.html$/, '');
+  const sources = [file, ...readdirSync(root).filter(f => f.startsWith(base + '-') && f.endsWith('.js'))];
+  const html = sources.map(f => readFileSync(join(root, f), 'utf8')).join('\n');
   const m = html.match(new RegExp(`/\\*${tag}-START\\*/([\\s\\S]*?)/\\*${tag}-END\\*/`));
   assert.ok(m, `${file} 找不到 ${tag} 區塊`);
   return new Function(`${m[1]}\nreturn { ${names.join(', ')} };`)();
