@@ -21,8 +21,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%B0%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js?v=20261230d"></script>
-    <link rel="stylesheet" href="style.css?v=20261230d" />
+<script src="common.js?v=20261231a"></script>
+    <link rel="stylesheet" href="style.css?v=20261231a" />
     <style>
       input[type='text'], input[type='password'] {
         width: 100%;
@@ -100,8 +100,30 @@
         padding: 28px 0;
       }
     </style>
-  </head>
+  <link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3)" href="splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3)" href="splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3)" href="splash-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3)" href="splash-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3)" href="splash-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2)" href="splash-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2)" href="splash-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width:768px) and (device-height:1024px) and (-webkit-device-pixel-ratio:2)" href="splash-1536x2048.png">
+<style>
+#splash{position:fixed;inset:0;z-index:9999;background:#fafaf9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+#splash .splash-logo{position:relative;width:38vmin;height:38vmin}
+#splash img{width:100%;height:100%;border-radius:22%;animation:splash-pop 1s cubic-bezier(.2,1.5,.35,1) both}
+#splash .splash-ring{position:absolute;inset:-6%;border:3px solid #a8a29e;border-radius:28%;opacity:0;animation:splash-ring 1s ease-out .15s both}
+#splash .splash-name{font:700 26px "Noto Sans TC",sans-serif;color:#44403c;letter-spacing:2px;opacity:0;animation:splash-name .6s ease-out .35s both}
+#splash.bye{transition:opacity .3s;opacity:0;pointer-events:none}
+@keyframes splash-pop{0%{transform:scale(.55) rotate(-4deg);opacity:0}45%{transform:scale(1.12) rotate(1.5deg);opacity:1}70%{transform:scale(.96) rotate(0)}100%{transform:scale(1);opacity:1}}
+@keyframes splash-ring{0%{transform:scale(.8);opacity:.7}100%{transform:scale(1.18);opacity:0}}
+@keyframes splash-name{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#splash img,#splash .splash-ring,#splash .splash-name{animation:none;opacity:1}}
+</style>
+</head>
   <body class="home" data-ui="option select intext inpass row h2 msg2 msg8">
+<div id="splash" aria-hidden="true"><div class="splash-logo"><div class="splash-ring"></div><img src="icon-512.png" alt=""></div><div class="splash-name">小工具集</div></div>
+<script>(function(){var el=document.getElementById("splash");var standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;var seen=false;try{seen=sessionStorage.getItem("tools-splash")==="1"&&sessionStorage.getItem("tools-splash-force")!=="1";sessionStorage.setItem("tools-splash","1");sessionStorage.removeItem("tools-splash-force")}catch(e){}if(!standalone||seen){el.remove();return}el.style.display="flex";setTimeout(function(){el.classList.add("bye");setTimeout(function(){el.remove()},300)},1150)})();</script>
     <div class="wrap">
       <header class="hero">
         <div>
