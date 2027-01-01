@@ -1353,6 +1353,21 @@ html[data-style] #styleMenu button{border-radius:var(--radius-btn)}
 :root[data-style=minimal]{--radius-btn:8px;--radius-input:8px;--radius-card:12px;--radius-chip:6px}
 :root[data-style=retro]{--radius-btn:12px;--radius-input:12px;--radius-card:18px;--radius-chip:999px}
 body,button,input,select,textarea{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
-html[data-style] button:not(.pcard):not(.mtile):not(.dark-cell):not(#miniFab):not(.pwa-reload-btn):not(.theme-fab):not(.theme-swatch):not(.style-swatch):not(.theme-item):not(.sw){border-radius:var(--radius-btn);border-width:1px;min-height:44px}
+/* 小按鈕高度修正（2027-01-01）：統一層 44px 套到 chips（原約 24px）、
+   首頁排序箭頭、列表列內按鈕（drive 檔案列 62.5px）、麵包屑、表內複製鈕、
+   工具列小鈕會撐高列/卡片。修法同 trip-planner：class 型小鈕加入排除清單
+   再給次要高度（30–38px），容器型小鈕因統一層 :not 鏈 specificity 高，
+   以 !important 覆寫 min-height。主要/一般操作按鈕維持 44px；
+   收藏星號、風格鈕本就 44×44、emoji 格約 50px、主題色點已排除，不動。 */
+html[data-style] button:not(.pcard):not(.mtile):not(.dark-cell):not(#miniFab):not(.pwa-reload-btn):not(.theme-fab):not(.theme-swatch):not(.style-swatch):not(.theme-item):not(.sw):not(.chip-btn):not(.tgl):not(.link):not(.cp):not(.loc):not(.cadd){border-radius:var(--radius-btn);border-width:1px;min-height:44px}
+html[data-style] .chip-btn{border-radius:var(--radius-btn);border-width:1px;min-height:34px}
+html[data-style] .tgl,html[data-style] .cadd{border-radius:var(--radius-btn);border-width:1px;min-height:38px}
+html[data-style] .cp{border-radius:var(--radius-btn);border-width:1px;min-height:30px}
+html[data-style] .loc,html[data-style] .link{min-height:28px}
+html[data-style] .tabs button{min-height:38px!important}
+html[data-style] .recent-bar button,html[data-style] .fold button,html[data-style] .acts button,html[data-style] .res button,html[data-style] #fileList button{min-height:34px!important}
+html[data-style] .home .mv button{min-height:32px!important;min-width:40px}
+html[data-style] .crumbs button,html[data-style] .task-actions button,html[data-style] .sec-tools button,html[data-style] .cr-sec-tools button,html[data-style] #reInfo{min-height:32px!important}
+html[data-style] #pane-symbol .chips button{min-height:30px!important}
 html[data-style] input:not([type=hidden]):not([type=checkbox]):not([type=radio]),html[data-style] select,html[data-style] textarea{border-radius:var(--radius-input);border-width:1px;min-height:44px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
