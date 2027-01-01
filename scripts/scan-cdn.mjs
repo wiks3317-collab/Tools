@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'unpkg.com', 'esm.sh'];
 const files = [
-  ...readdirSync(root).filter(f => f.endsWith('.html') || f === 'common.js'),
+  ...readdirSync(root).filter(f => f.endsWith('.html') || f.endsWith('.js')), // CSP 收緊後 CDN 載入在各頁外部 JS
   ...readdirSync(join(root, 'workers')).map(f => 'workers/' + f),
 ];
 
