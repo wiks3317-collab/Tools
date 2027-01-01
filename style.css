@@ -114,6 +114,10 @@ html[data-theme='dracula'] {
 * {
   box-sizing: border-box;
 }
+/* 關閉連點兩下放大（保留捲動與雙指縮放）；畫布等 touch-action:none 專屬規則不受影響 */
+html, body {
+  touch-action: manipulation;
+}
 body {
   margin: 0;
   background: var(--bg);
