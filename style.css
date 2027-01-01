@@ -484,12 +484,15 @@ body > header {
   margin-left: auto;
   margin-right: auto;
 }
+/* PWA viewport-fit=cover：頂部留白加上 safe-area，內容避開狀態列/動態島；
+   body 背景（--bg）延伸覆蓋 safe-area；桌面 env=0 不受影響。
+   21 頁皆為 .wrap > header（首頁 header.hero），共用此規則；body.embedded 的 .wrap 覆寫在後段，不受影響 */
 .wrap,
 main {
-  padding: var(--pad-top) var(--pad-x) 32px;
+  padding: calc(var(--pad-top) + env(safe-area-inset-top, 0px)) var(--pad-x) 32px;
 }
 body > header {
-  padding: var(--pad-top) var(--pad-x) 0;
+  padding: calc(var(--pad-top) + env(safe-area-inset-top, 0px)) var(--pad-x) 0;
 }
 header {
   display: flex;
@@ -1280,8 +1283,8 @@ html[data-style='retro'][data-theme='dark'],html[data-style='retro'][data-theme=
 }
 /* 調色盤切換器：top/right 吃頁面留白 token，與頂欄上緣及左右留白對齊；
    padding/line-height 必須歸零，否則全域 button 的 7px/14px padding 會把內容盒壓到 14px 寬、icon 溢出偏移 */
-#styleToggle{position:fixed;top:var(--pad-top);right:var(--pad-x);z-index:999;width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;margin:0;line-height:1;text-align:center;border-radius:50%;border:var(--bw) solid var(--bd);background:var(--card);color:var(--fg);font-size:20px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.15)}
-#styleMenu{position:fixed;top:calc(var(--pad-top) + 50px);right:var(--pad-x);z-index:999;background:var(--card);color:var(--fg);border:var(--bw) solid var(--bd);border-radius:14px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);display:none;min-width:170px}
+#styleToggle{position:fixed;top:calc(var(--pad-top) + env(safe-area-inset-top,0px));right:var(--pad-x);z-index:999;width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;margin:0;line-height:1;text-align:center;border-radius:50%;border:var(--bw) solid var(--bd);background:var(--card);color:var(--fg);font-size:20px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+#styleMenu{position:fixed;top:calc(var(--pad-top) + env(safe-area-inset-top,0px) + 50px);right:var(--pad-x);z-index:999;background:var(--card);color:var(--fg);border:var(--bw) solid var(--bd);border-radius:14px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);display:none;min-width:170px}
 #styleMenu.open{display:block}
 #styleMenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 10px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left;border-radius:10px}
 #styleMenu button[aria-checked='true']{outline:2px solid var(--pri)}
