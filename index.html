@@ -21,8 +21,8 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%B0%3C/text%3E%3C/svg%3E"
     />
-<script src="common.js?v=20270101a"></script>
-    <link rel="stylesheet" href="style.css?v=20270101a" />
+<script src="common.js?v=20270101b"></script>
+    <link rel="stylesheet" href="style.css?v=20270101b" />
     <style>
       input[type='text'], input[type='password'] {
         width: 100%;
@@ -93,6 +93,27 @@
         font-size: 12.5px;
         padding: 4px 8px;
       }
+      .tool-card { position: relative; }
+      .fav-star {
+        position: absolute; top: 8px; right: 8px; z-index: 2;
+        width: 44px; height: 44px; min-height: 44px; padding: 0;
+        border: 1px solid transparent; border-radius: var(--radius-btn, 8px);
+        background: transparent; color: var(--mut); font-size: 22px; line-height: 1; cursor: pointer;
+      }
+      .fav-star:hover { border-color: var(--bd); background: var(--gut); }
+      .fav-star.on { color: #e8a100; }
+      .fav-bar {
+        display: none; align-items: center; gap: 8px; flex-wrap: wrap;
+        margin: 0 0 12px; font-size: 13px;
+      }
+      .fav-bar.on { display: flex; }
+      .fav-bar .fav-label { color: var(--mut); font-weight: 700; }
+      .fav-bar a {
+        padding: 8px 12px; min-height: 44px; display: inline-flex; align-items: center;
+        border: 1px solid var(--bd); border-radius: var(--radius-chip, 6px);
+        background: var(--gut); color: var(--fg); text-decoration: none; font-weight: 700;
+      }
+      .fav-bar a:hover { border-color: var(--pri); }
       .no-result {
         display: none;
         text-align: center;
@@ -123,7 +144,7 @@
 </head>
   <body class="home" data-ui="option select intext inpass row h2 msg2 msg8">
 <div id="splash" aria-hidden="true"><div class="splash-logo"><div class="splash-ring"></div><img src="icon-512.png" alt=""></div><div class="splash-name">小工具集</div></div>
-<script src="index-1.js?v=20270101a"></script>
+<script src="index-1.js?v=20270101b"></script>
     <div class="wrap">
       <header class="hero">
         <div>
@@ -137,6 +158,10 @@
       <div class="tools-bar">
         <input type="text" id="toolSearch" class="tool-search" placeholder="搜尋工具，例如：pdf、圖片、emoji、測速、地址…" autocomplete="off" aria-label="搜尋工具" />
         <span class="msg" id="emsg"></span><button id="reset" style="display: none">恢復預設順序</button><button id="edit">調整順序</button>
+      </div>
+      <div class="fav-bar" id="favBar">
+        <span class="fav-label">⭐ 我的收藏</span>
+        <span id="favList" style="display: contents"></span>
       </div>
       <div class="recent-bar" id="recentBar">
         <span class="recent-label">最近使用</span>
@@ -280,6 +305,6 @@
       </nav>
       <p class="no-result" id="noResult">找不到符合的工具，換個關鍵字試試。</p>
     </div>
-    <script src="index-2.js?v=20270101a"></script>
+    <script src="index-2.js?v=20270101b"></script>
   </body>
 </html>

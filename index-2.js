@@ -22,6 +22,14 @@
             controls.appendChild(b);
           }
           card.appendChild(controls);
+          const star = document.createElement('button');
+          star.type = 'button';
+          star.className = 'fav-star';
+          star.dataset.fav = a.getAttribute('href');
+          star.textContent = '☆';
+          star.setAttribute('aria-label', '收藏此工具');
+          star.setAttribute('aria-pressed', 'false');
+          card.appendChild(star);
           card.draggable = false;
         });
         const def = links.map(a => a.getAttribute('href'));
@@ -169,5 +177,43 @@
           try { Tools.store.remove(RECENT_KEY); } catch (e) {}
           renderRecent();
         };
+        /* ===== 我的收藏（星號，依收藏時間排序，存 localStorage；原列表保留） ===== */
+        const FAV_KEY = 'tools-favorites';
+        const getFavs = () => {
+          try {
+            const v = Tools.store.get(FAV_KEY, []);
+            return Array.isArray(v) ? v.filter(h => def.includes(h)) : [];
+          } catch (e) { return []; }
+        };
+        const renderFavs = () => {
+          const favs = getFavs();
+          $('favBar').classList.toggle('on', favs.length > 0);
+          $('favList').innerHTML = '';
+          favs.forEach(href => {
+            const a = document.createElement('a');
+            a.href = href;
+            a.textContent = '★ ' + titleOf(href);
+            $('favList').appendChild(a);
+          });
+          nav.querySelectorAll('.fav-star').forEach(star => {
+            const on = favs.includes(star.dataset.fav);
+            star.textContent = on ? '★' : '☆';
+            star.classList.toggle('on', on);
+            star.setAttribute('aria-pressed', String(on));
+            star.setAttribute('aria-label', on ? '取消收藏此工具' : '收藏此工具');
+          });
+        };
+        nav.addEventListener('click', e => {
+          const star = e.target.closest('.fav-star');
+          if (!star) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const href = star.dataset.fav, favs = getFavs();
+          try {
+            Tools.store.set(FAV_KEY, favs.includes(href) ? favs.filter(h => h !== href) : [...favs, href]);
+          } catch (err) {}
+          renderFavs();
+        });
+        renderFavs();
         renderRecent();
       })();
