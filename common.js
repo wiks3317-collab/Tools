@@ -18,6 +18,8 @@
   ];
   const root = document.documentElement;
   const embedded = window.self !== window.top;
+  /* head 階段就標記，讓 style.css 的 safe-area 覆蓋條在 iframe 內不先閃現遮住內容 */
+  if (embedded) root.classList.add('embedded');
 
   const frames = () => [...document.querySelectorAll('iframe.tool-frame')];
   const isTheme = t => THEMES.some(x => x[0] === t);

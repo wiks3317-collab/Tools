@@ -494,6 +494,28 @@ main {
 body > header {
   padding: calc(var(--pad-top) + env(safe-area-inset-top, 0px)) var(--pad-x) 0;
 }
+/* 本站無 sticky 頂欄：捲動時內容會滑進狀態列/動態島區露出。
+   以 fixed 覆蓋條把 --bg 背景延伸到最頂，內容滑到 safe-area 下緣即被蓋住；
+   高度 = safe-area，桌面 env=0 不佔位、不影響版面。z-index 900：
+   高於內容與各頁 sticky 列（compare .bar z5、gantt .g-head z2），
+   低於調色盤/風格選單（999）與 splash（9999）；pcc dialog 為 top layer 不受影響。
+   embedded（iframe 內嵌）時 env 仍是裝置值、覆蓋條會遮住工具內容頂部，必須停用；
+   common.js 在 head 就給 <html> 加 .embedded，body.embedded 為 DOMContentLoaded 後的保險。 */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  z-index: 900;
+  pointer-events: none;
+}
+html.embedded body::before,
+body.embedded::before {
+  display: none;
+}
 header {
   display: flex;
   justify-content: space-between;
