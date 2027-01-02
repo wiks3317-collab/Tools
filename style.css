@@ -1375,3 +1375,22 @@ html[data-style] .crumbs button,html[data-style] .task-actions button,html[data-
 html[data-style] #pane-symbol .chips button{min-height:30px!important}
 html[data-style] input:not([type=hidden]):not([type=checkbox]):not([type=radio]),html[data-style] select,html[data-style] textarea{border-radius:var(--radius-input);border-width:1px;min-height:44px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* ===== 間距標準統一（2027-01-02）=====
+   容器 margin auto 置中、內容靠左；手機頁邊距 14（--pad-x）、桌面（>=761px）24；
+   方塊（section/工具卡）內距 16、方塊間距 14；主要按鈕/輸入框 44、次要小鈕 38。
+   小控制項排除（維持原尺寸，不套 44）：主題色點 .sw 18px、收藏星星 .fav-star
+   （現行 44x44 點擊區、星形本身不放大）、chips .chip-btn 34px、排序/列表列/
+   工具列/麵包屑小鈕（上方小按鈕修正層的 28-38px）、.tgl/.cadd 38px、emoji 格 .e。
+   不動：六風格 radius、1px 框線、focus 2px、Noto Sans TC、右下 reload 48px、
+   safe-area、touch-action、modal/overlay/drawer、embedded 內嵌版面。 */
+:root{--space-page:14px;--space-card:16px;--space-section:14px;--space-gap:8px;--space-gap-lg:12px;--btn-h:44px;--btn-h-sm:38px;--input-h:44px;--pad-x:var(--space-page)}
+.wrap,main,body>header{margin-left:auto;margin-right:auto;text-align:left}
+section{padding:var(--space-card);margin-bottom:var(--space-section)}
+.home .menu{gap:var(--space-section)}
+.home .tool{padding:var(--space-card)}
+header{margin-bottom:var(--space-section);gap:var(--space-gap-lg)}
+.row{gap:var(--space-gap)}
+html[data-style] .tgl,html[data-style] .cadd{min-height:var(--btn-h-sm)}
+html[data-style] input:not([type=hidden]):not([type=checkbox]):not([type=radio]),html[data-style] select,html[data-style] textarea{min-height:var(--input-h)}
+@media (min-width:761px){:root{--pad-x:24px}}
